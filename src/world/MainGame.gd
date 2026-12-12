@@ -89,6 +89,8 @@ func _ready() -> void:
 
 
 func _on_start_new_game(seed_val: int, start_floor: int) -> void:
+	if not GameState.demo_floor_allowed(start_floor):
+		return
 	GameState.reset_new_run(seed_val)
 	if start_floor > 0:
 		GameState.has_employee_badge = true
@@ -122,12 +124,14 @@ func _on_retry_floor() -> void:
 func _on_boss_extract() -> void:
 	_reset_modal_state()
 	_load_floor(0)
-	GameState.save_game()
-	GameState.emit_signal("dialogue_requested", "撤离成功", "你已携带着第十层异常研究记录安全返回大堂。存档已保存。", 6.0)
+	var saved := GameState.save_game()
+	GameState.emit_signal("dialogue_requested", "撤离成功", "你已携带着第十层异常研究记录安全返回大堂。" + ("存档已保存。" if saved else "进度未保存。"), 6.0)
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
 
 func _on_boss_continue(next_floor: int) -> void:
+	if not GameState.demo_floor_allowed(next_floor):
+		return
 	_reset_modal_state()
 	var floor_scene := _current_scene as FloorBuilder
 	if floor_scene and floor_scene.authorize_boss_stairs():
@@ -170,6 +174,8 @@ func _return_to_title() -> void:
 
 
 func _load_floor(floor_num: int, forced_theme: String = "", restore_saved_keys: bool = false, from_stairs: bool = false) -> void:
+	if not GameState.demo_floor_allowed(floor_num):
+		return
 	if _player.has_method("cancel_rifle_scope"):
 		_player.cancel_rifle_scope()
 	if _player.swim_controller != null:
@@ -261,6 +267,8 @@ func _load_floor(floor_num: int, forced_theme: String = "", restore_saved_keys: 
 
 
 func _advance_to_floor(next_floor: int) -> void:
+	if not GameState.demo_floor_allowed(next_floor):
+		return
 	_player._charge.recover()
 	_load_floor(next_floor, "", false, true)
 	GameState.save_game()
@@ -294,7 +302,7 @@ func _refresh_objective() -> void:
 			return
 		var portal := floor_scene.boss_portal_interact
 		if is_instance_valid(portal) and portal.enabled:
-			_ui.set_objective("前往撤离终端，选择撤离或继续")
+			_ui.set_objective("前往撤离终端，返回大堂" if GameState.is_web_demo() else "前往撤离终端，选择撤离或继续")
 		else:
 			_ui.set_objective("击败审计官；护盾亮起时使用断路器")
 		return

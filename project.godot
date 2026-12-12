@@ -27,9 +27,13 @@ AudioManager="*res://src/autoload/AudioManager.gd"
 [display]
 
 window/size/viewport_width=1440
+window/size/viewport_width.web=1280
 window/size/viewport_height=900
+window/size/viewport_height.web=720
 window/stretch/mode="canvas_items"
+window/stretch/mode.web="viewport"
 window/stretch/aspect="expand"
+window/stretch/aspect.web="keep"
 
 [input]
 
@@ -126,6 +130,7 @@ renderer/rendering_method.mobile="gl_compatibility"
 renderer/rendering_method.web="gl_compatibility"
 
 anti_aliasing/quality/msaa_3d=2
+anti_aliasing/quality/msaa_3d.web=0
 anti_aliasing/quality/screen_space_aa=0
 occlusion_culling/use_occlusion_culling=true
 

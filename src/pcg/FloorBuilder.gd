@@ -129,9 +129,12 @@ func _build_physical_stairs() -> void:
 			if blueprint.theme_id == "BOSS_FLOOR":
 				return _boss_stair_authorized
 			return _exit_key_id.is_empty() or GameState.has_key(_exit_key_id),
-			"击败审计官后，在撤离终端选择继续，然后到此处开门。" if blueprint.theme_id == "BOSS_FLOOR"
+			"上行通道封闭。击败审计官后请从电梯撤离。" if not GameState.demo_floor_allowed(blueprint.floor_number + 1)
+				else "击败审计官后，在撤离终端选择继续，然后到此处开门。" if blueprint.theme_id == "BOSS_FLOOR"
 				else "需要本层门禁卡 B%02d。" % blueprint.floor_number)
-		stairwell.upper_landing_reached.connect(func(next_floor: int): floor_transition_requested.emit(next_floor))
+		stairwell.upper_landing_reached.connect(func(next_floor: int):
+			if GameState.demo_floor_allowed(next_floor):
+				floor_transition_requested.emit(next_floor))
 	else:
 		push_error("No physical stair placement for floor %d seed %d" % [blueprint.floor_number, blueprint.global_seed])
 	if not _arrival_stair_plan.is_empty():
@@ -157,6 +160,8 @@ func _attach_stair(plan: Dictionary, entering: bool) -> Node3D:
 
 
 func authorize_boss_stairs() -> bool:
+	if not GameState.demo_floor_allowed(blueprint.floor_number + 1):
+		return false
 	if blueprint.theme_id != "BOSS_FLOOR" or not GameState.bosses_defeated.has(blueprint.floor_number):
 		return false
 	_boss_stair_authorized = true
@@ -1106,7 +1111,7 @@ func _on_boss_defeated(_boss: EnemyBase) -> void:
 	GameState.emit_signal(
 		"dialogue_requested",
 		"异常核心已瓦解",
-		"第十层审计官已被击败。前方终端已解锁。可选择乘电梯撤离，或解除防火门门禁后走楼梯继续上行。",
+		"第十层审计官已被击败。请使用前方撤离终端返回大堂。" if GameState.is_web_demo() else "第十层审计官已被击败。前方终端已解锁。可选择乘电梯撤离，或解除防火门门禁后走楼梯继续上行。",
 		7.0
 	)
 

@@ -549,17 +549,19 @@ func _build_pause_and_modals() -> void:
 	cvb.add_theme_constant_override("separation", 12)
 	_boss_choice_panel.add_child(cvb)
 	var clb := Label.new()
-	clb.text = "阶段性异常清除完成\n\n审计官已被击败。应急撤离电梯已临时恢复，\n同时上方第 11 层及更深处的楼梯门禁也已开启。"
+	clb.text = "本次调查完成   /   10F\n\n审计官已被击败，撤离电梯恢复运行。\n带上调查记录，返回大堂。" if GameState.is_web_demo() else "阶段性异常清除完成\n\n审计官已被击败。应急撤离电梯已临时恢复，\n同时上方第 11 层及更深处的楼梯门禁也已开启。"
 	clb.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	clb.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	cvb.add_child(clb)
 	var b_ext := Button.new()
-	b_ext.text = "阶段性撤离 — 返回大堂并归档战利品"
+	b_ext.text = "撤离并归档    /    返回大堂" if GameState.is_web_demo() else "阶段性撤离 — 返回大堂并归档战利品"
 	b_ext.pressed.connect(func():
 		_boss_choice_panel.visible = false
 		emit_signal("boss_extract_chosen")
 	)
 	cvb.add_child(b_ext)
+	if GameState.is_web_demo():
+		return
 	var b_cont := Button.new()
 	b_cont.text = "继续向上深入无限楼层 (11F+)"
 	b_cont.pressed.connect(func():

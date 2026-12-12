@@ -11,6 +11,18 @@ signal message_logged(text: String)
 
 const GENERATOR_VERSION := "1.0.0"
 const SAVE_PATH := "user://save_building_never_ends.json"
+const DEMO_LAST_FLOOR := 10
+var release_slot: int = 1
+
+func demo_floor_allowed(number: int) -> bool:
+	return number >= 0 and (not is_web_demo() or number <= DEMO_LAST_FLOOR)
+
+func is_web_demo() -> bool:
+	return OS.has_feature("web") or (OS.is_debug_build() and OS.get_cmdline_user_args().has("--test-web-cap"))
+
+func _valid_floor(value: Variant) -> bool:
+	return (value is int or value is float) and is_finite(float(value)) and value == int(value) and demo_floor_allowed(int(value))
+
 
 # Run metadata
 var global_seed: int = 20261210
@@ -329,7 +341,7 @@ func to_save_dict() -> Dictionary:
 
 
 func from_save_dict(data: Dictionary) -> bool:
-	if not data.has("global_seed") or not data.has("current_floor"):
+	if not data.has("global_seed") or not _valid_floor(data.get("current_floor")):
 		return false
 	global_seed = int(data.get("global_seed", 20261210))
 	resolved_vignettes.clear()
@@ -399,28 +411,74 @@ func from_save_dict(data: Dictionary) -> bool:
 	return true
 
 
-func save_game(path: String = SAVE_PATH) -> bool:
-	var f := FileAccess.open(path, FileAccess.WRITE)
-	if f == null:
+func slot_path(id: int) -> String:
+	return SAVE_PATH if id == 1 else "user://shift_%02d.json" % clampi(id, 2, 4)
+
+
+func release_summary(id: int) -> Dictionary:
+	return _read_slot(slot_path(id))
+
+
+func _read_slot(path: String) -> Dictionary:
+	if not FileAccess.file_exists(path): return {}
+	var file := FileAccess.open(path, FileAccess.READ)
+	if not file: return {}
+	var raw: Variant = JSON.parse_string(file.get_as_text())
+	if not raw is Dictionary: return {}
+	if not raw.get("current_floor") is float and not raw.get("current_floor") is int: return {}
+	if not raw.get("global_seed") is float and not raw.get("global_seed") is int: return {}
+	if not _valid_floor(raw.current_floor): return {}
+	if not raw.get("inventory") is Array: return {}
+	for field in ["floor_keys","bosses_defeated","cleared_floors","resolved_vignettes"]:
+		if raw.has(field) and not raw[field] is Array: return {}
+	for key in ["hp","stamina","composure","active_camera_mode","saved_us","highest_floor_reached","equipped_slot"]:
+		if raw.has(key) and not raw[key] is float and not raw[key] is int: return {}
+	if int(raw.get("active_camera_mode", 1)) not in [0,1,2]: return {}
+	for item in raw.inventory:
+		if not item is Dictionary: return {}
+		if not item.get("id") is String or not item.get("name") is String or not item.get("category") is String: return {}
+		if not item.get("count") is float and not item.get("count") is int: return {}
+	return raw
+
+
+func latest_release_slot() -> int:
+	var slot := 0
+	var last := -1
+	for id in range(1,4):
+		var record := release_summary(id)
+		if record.is_empty(): continue
+		var stamp := int(record.get("saved_us",0))
+		if stamp > last:
+			last = stamp
+			slot = id
+	return slot
+
+
+func save_game(path: String = "") -> bool:
+	if path.is_empty(): path = slot_path(release_slot)
+	if not demo_floor_allowed(current_floor): return false
+	# Never silently overwrite an incompatible, newer or unreadable slot.
+	if FileAccess.file_exists(path) and _read_slot(path).is_empty():
+		message_logged.emit("原存档不兼容，已保留；请改用其他档位。")
 		return false
-	f.store_string(JSON.stringify(to_save_dict(), "\t"))
+	var f := FileAccess.open(path + ".part", FileAccess.WRITE)
+	if f == null: return false
+	var record := to_save_dict()
+	record["saved_us"] = int(Time.get_unix_time_from_system() * 1000000.0)
+	f.store_string(JSON.stringify(record, "\t"))
+	f.flush()
+	var status := f.get_error()
 	f.close()
+	if status != OK: return false
+	if DirAccess.rename_absolute(ProjectSettings.globalize_path(path+".part"), ProjectSettings.globalize_path(path)) != OK: return false
 	emit_signal("message_logged", "进度已保存 (Floor %d | Seed %d)" % [current_floor, global_seed])
 	return true
 
 
-func load_game(path: String = SAVE_PATH) -> bool:
-	if not FileAccess.file_exists(path):
-		return false
-	var f := FileAccess.open(path, FileAccess.READ)
-	if f == null:
-		return false
-	var parsed = JSON.parse_string(f.get_as_text())
-	f.close()
-	if parsed is Dictionary:
-		return from_save_dict(parsed)
-	return false
+func load_game(path: String = "") -> bool:
+	if path.is_empty(): path = slot_path(release_slot)
+	return from_save_dict(_read_slot(path))
 
 
-func has_save_file(path: String = SAVE_PATH) -> bool:
-	return FileAccess.file_exists(path)
+func has_save_file(path: String = "") -> bool:
+	return not _read_slot(slot_path(release_slot) if path.is_empty() else path).is_empty()

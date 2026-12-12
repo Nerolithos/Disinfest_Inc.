@@ -19,7 +19,14 @@ func _ready() -> void:
 	_score = OfficeScore.new()
 	_score.name = "OfficeScore"
 	add_child(_score)
-	_score.start()
+	if not OS.has_feature("web"):
+		_score.start()
+	if AudioServer.get_bus_index(&"SFX") < 0:
+		AudioServer.add_bus()
+		var bus := AudioServer.bus_count - 1
+		AudioServer.set_bus_name(bus, &"SFX")
+		AudioServer.set_bus_send(bus, &"Master")
+	get_tree().node_added.connect(_route_release_effects)
 	_ambient_player = AudioStreamPlayer.new()
 	_ambient_player.bus = "Master"
 	_ambient_player.volume_db = -14.0
@@ -117,3 +124,8 @@ func play_door(world_pos: Vector3, opening: bool = true, material: String = "woo
 	_door_last[bank] = take
 	play_3d(path, world_pos + Vector3.UP * .94, volume_db, _rng.randf_range(.97, 1.03), 33.0)
 	door_cue_started.emit(finish, opening, take)
+
+func _route_release_effects(node: Node) -> void:
+	if node is AudioStreamPlayer or node is AudioStreamPlayer3D or node is AudioStreamPlayer2D:
+		if node.bus == &"Master" and not _score.is_ancestor_of(node):
+			node.bus = &"SFX"
