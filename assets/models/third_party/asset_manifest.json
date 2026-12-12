@@ -1,0 +1,712 @@
+{
+  "chair": {
+    "source": "SchoolChair_01",
+    "size": [
+      0.565853,
+      1.006036,
+      0.675255
+    ],
+    "tris": 5072,
+    "sha256": "66dde85bd6efee4ed241602a50ebdde36c364e9819e53d9c51644b244ba1d975"
+  },
+  "coffee_table": {
+    "source": "modern_coffee_table_01",
+    "size": [
+      0.6,
+      0.39,
+      1.20183
+    ],
+    "tris": 4504,
+    "sha256": "89b1076a42bd80542f4dad5d0c385ba7880c9939ed0c3666522c93d6e092b18f"
+  },
+  "conference_table": {
+    "source": "dining_table",
+    "size": [
+      2.047032,
+      0.790693,
+      1.15236
+    ],
+    "tris": 160,
+    "sha256": "7bc70a175eaa527dfbd808670834fd3c19e8b8b9561e491d72490e3ce073dfbb"
+  },
+  "filing_cabinet": {
+    "source": "drawer_cabinet",
+    "size": [
+      1.141078,
+      1.881254,
+      0.488085
+    ],
+    "tris": 26406,
+    "sha256": "46dea31105789eff5557b0f5e6bbd959a71f3918444a3a6d0127dd26d13f4df5"
+  },
+  "lounge_chair": {
+    "source": "mid_century_lounge_chair",
+    "size": [
+      1.008614,
+      1.169085,
+      1.190311
+    ],
+    "tris": 6148,
+    "sha256": "aa2004e7b5195e2e52f433b80ae5c28a8d2fd50740ef98175230996bac3bfcb0"
+  },
+  "monitor": {
+    "source": "television_02",
+    "size": [
+      0.399748,
+      0.411415,
+      0.350194
+    ],
+    "tris": 2310,
+    "sha256": "3178ce0d96e29d92fef1f634d10a570a4dfe15fc4ca57a7a1ec13c5f0d09cd32"
+  },
+  "archive_cabinet": {
+    "source": "https://polyhaven.com/a/modern_wooden_cabinet",
+    "authors": [
+      "Patrik Pangerl"
+    ],
+    "title": "Modern Wooden Cabinet",
+    "license": "CC0-1.0",
+    "size": [
+      2.44,
+      0.680143,
+      0.52
+    ],
+    "tris": 24976,
+    "sha256": "03e2cb9f7d14b66c9bb4cf38b226fc705321f95269e56df8a565d4912affc8ac",
+    "bytes": 2837356,
+    "texture_count": 3
+  },
+  "archive_crate": {
+    "source": "https://polyhaven.com/a/plastic_crate_02",
+    "authors": [
+      "Fabi_G"
+    ],
+    "title": "Plastic Crate 02",
+    "license": "CC0-1.0",
+    "size": [
+      0.505501,
+      0.254089,
+      0.405501
+    ],
+    "tris": 5840,
+    "sha256": "3184b553b0bb555b26ae37ab1d6eb498472cac39d2c3d36cd4c5a7821e7e6231",
+    "bytes": 415148,
+    "texture_count": 3
+  },
+  "archive_shelf": {
+    "source": "https://polyhaven.com/a/wooden_bookshelf_worn",
+    "authors": [
+      "Ulan Cabanilla"
+    ],
+    "title": "Wooden Bookshelf Worn",
+    "license": "CC0-1.0",
+    "size": [
+      1.373952,
+      2.063442,
+      0.581302
+    ],
+    "tris": 10106,
+    "sha256": "b903bbdac4d87bc5a4a1195b180f03a12d2594a9d4711c967354ae821c5fd3c2",
+    "bytes": 2776368,
+    "texture_count": 3
+  },
+  "circuit_board": {
+    "source": "https://polyhaven.com/a/circuit_board",
+    "authors": [
+      "Benny Weimer"
+    ],
+    "title": "Circuit Board",
+    "license": "CC0-1.0",
+    "size": [
+      0.403506,
+      0.078296,
+      0.397384
+    ],
+    "tris": 14430,
+    "sha256": "17db28235347ef8ab745bead03455d3fe52a09326f46631a96700d053630682e",
+    "bytes": 1114368,
+    "texture_count": 4
+  },
+  "equipment_cart": {
+    "source": "https://polyhaven.com/a/tool_cart",
+    "authors": [
+      "Savva Zakharov"
+    ],
+    "title": "Tool Cart",
+    "license": "CC0-1.0",
+    "size": [
+      1.273425,
+      0.964645,
+      0.753631
+    ],
+    "tris": 29394,
+    "sha256": "b88ec52b77a9279c315271a2de5e9a81dd927b51d29ad188ae2e0c470a5d2140",
+    "bytes": 1118712,
+    "texture_count": 3
+  },
+  "fire_extinguisher": {
+    "source": "https://polyhaven.com/a/korean_fire_extinguisher_01",
+    "authors": [
+      "UM JOORIN"
+    ],
+    "title": "Korean Fire Extinguisher 01",
+    "license": "CC0-1.0",
+    "size": [
+      0.279958,
+      0.659251,
+      0.367443
+    ],
+    "tris": 9913,
+    "sha256": "4aeb979e5fbc7d4518c19c2189c9cd717e1afabbeaffffc4bdeaa0d5198fb10a",
+    "bytes": 786516,
+    "texture_count": 9
+  },
+  "hotel_bed": {
+    "source": "https://polyhaven.com/a/vintage_day_bed",
+    "authors": [
+      "Aron Łyczek"
+    ],
+    "title": "Vintage Day Bed",
+    "license": "CC0-1.0",
+    "size": [
+      1.972555,
+      1.127347,
+      0.854776
+    ],
+    "tris": 2715,
+    "sha256": "c72a2ba85a79be6d06c9addfcad7066f6790b1eca70669dbae971fad637ca6d5",
+    "bytes": 2424980,
+    "texture_count": 3
+  },
+  "industrial_sconce": {
+    "source": "https://polyhaven.com/a/industrial_wall_sconce",
+    "authors": [
+      "Ulan Cabanilla"
+    ],
+    "title": "Industrial Wall Sconce",
+    "license": "CC0-1.0",
+    "size": [
+      0.150348,
+      0.341782,
+      0.251576
+    ],
+    "tris": 9826,
+    "sha256": "c99dae95d75bc0fedc74ecfffdab45131e10f23795943a21901b0858d7c3809f",
+    "bytes": 510672,
+    "texture_count": 5
+  },
+  "office_book": {
+    "source": "https://polyhaven.com/a/binder_notebook",
+    "authors": [
+      "DaDrood"
+    ],
+    "title": "Binder Notebook",
+    "license": "CC0-1.0",
+    "size": [
+      0.170646,
+      0.025289,
+      0.199958
+    ],
+    "tris": 9056,
+    "sha256": "3953832a2e89349c2af67946d70151679ff9ed9d9ba12a4f7c0ffc1a0145ddf0",
+    "bytes": 405740,
+    "texture_count": 3
+  },
+  "office_notepads": {
+    "source": "https://polyhaven.com/a/office_notepads",
+    "authors": [
+      "Ulan Cabanilla"
+    ],
+    "title": "Office Notepads",
+    "license": "CC0-1.0",
+    "size": [
+      1.040885,
+      0.022,
+      0.449555
+    ],
+    "tris": 36,
+    "sha256": "ad5423355924f39af8c495613a99a011b6fef40e530d567d859caba2490daf3a",
+    "bytes": 106832,
+    "texture_count": 3
+  },
+  "plant_broadleaf": {
+    "source": "https://polyhaven.com/a/calathea_orbifolia_01",
+    "authors": [
+      "Rob Tuytel",
+      "Rico Cilliers"
+    ],
+    "title": "Calathea Orbifolia 01",
+    "license": "CC0-1.0",
+    "size": [
+      0.347424,
+      0.303203,
+      0.440282
+    ],
+    "tris": 3446,
+    "sha256": "35df559ded7b7aeddbcccc81bab9afc29c2ddc3181ac4bb4d2e7c27bc1b70a0a",
+    "bytes": 1545600,
+    "texture_count": 3
+  },
+  "plant_fern": {
+    "source": "https://polyhaven.com/a/fern_02",
+    "authors": [
+      "Rob Tuytel",
+      "Rico Cilliers"
+    ],
+    "title": "Fern 02",
+    "license": "CC0-1.0",
+    "size": [
+      0.989747,
+      0.427695,
+      0.89369
+    ],
+    "tris": 2384,
+    "sha256": "dbd0843798eb4729249dcfcc632dee74e0fdbb43713ed42dbc0ccfbcbe9d3455",
+    "bytes": 186032,
+    "texture_count": 3
+  },
+  "plant_leafy": {
+    "source": "https://polyhaven.com/a/potted_plant_04",
+    "authors": [
+      "James Ray Cock"
+    ],
+    "title": "Potted Plant 04",
+    "license": "CC0-1.0",
+    "size": [
+      0.167886,
+      0.267458,
+      0.184751
+    ],
+    "tris": 7549,
+    "sha256": "3ece105bf0b994ace70eafa025c268a403fde2f7c5db5dada00088f37fc9a755",
+    "bytes": 2083856,
+    "texture_count": 3
+  },
+  "plant_pachira": {
+    "source": "https://polyhaven.com/a/pachira_aquatica_01",
+    "authors": [
+      "Rob Tuytel",
+      "Rico Cilliers"
+    ],
+    "title": "Pachira Aquatica 01",
+    "license": "CC0-1.0",
+    "size": [
+      0.503145,
+      0.735047,
+      0.607357
+    ],
+    "tris": 5091,
+    "sha256": "4a7c89fb328e632d66d4a1ee829f4f74187314f6ba644a519b09e9bfd175ee37",
+    "bytes": 492816,
+    "texture_count": 6
+  },
+  "plant_tall": {
+    "source": "https://polyhaven.com/a/potted_plant_02",
+    "authors": [
+      "Rico Cilliers"
+    ],
+    "title": "Potted Plant 02",
+    "license": "CC0-1.0",
+    "size": [
+      0.701157,
+      0.841179,
+      0.657387
+    ],
+    "tris": 69806,
+    "sha256": "5c56b76827165efe6ffe6cfcf5096bde9e6429edda6dd85fd8d6d27538673a7c",
+    "bytes": 2632412,
+    "texture_count": 6
+  },
+  "planter_box": {
+    "source": "https://polyhaven.com/a/planter_box_01",
+    "authors": [
+      "James Ray Cock"
+    ],
+    "title": "Planter Box 01",
+    "license": "CC0-1.0",
+    "size": [
+      0.912611,
+      0.424968,
+      0.413668
+    ],
+    "tris": 8094,
+    "sha256": "40e1f9c2218464a87fd9a91503227273f336cd58b786fed427df719ac34e6cf7",
+    "bytes": 474628,
+    "texture_count": 3
+  },
+  "pool_bench": {
+    "source": "https://polyhaven.com/a/painted_wooden_bench",
+    "authors": [
+      "Kirill Sannikov"
+    ],
+    "title": "Painted Wooden Bench",
+    "license": "CC0-1.0",
+    "size": [
+      1.164944,
+      0.889291,
+      0.496543
+    ],
+    "tris": 630,
+    "sha256": "2cce81042cffb262b62e1c76d02c6f4fd62d22708befc6307926b68fe565b37b",
+    "bytes": 208180,
+    "texture_count": 3
+  },
+  "pool_chair": {
+    "source": "https://polyhaven.com/a/plastic_monobloc_chair_01",
+    "authors": [
+      "Kuutti Siitonen"
+    ],
+    "title": "Plastic Monobloc Chair 01",
+    "license": "CC0-1.0",
+    "size": [
+      0.641861,
+      0.879841,
+      0.627592
+    ],
+    "tris": 3356,
+    "sha256": "b04cdb51585a13fb6befde093e6c9c521be50f094ff7bae3b7498a98e50746c6",
+    "bytes": 349972,
+    "texture_count": 3
+  },
+  "security_camera": {
+    "source": "https://polyhaven.com/a/security_camera_02",
+    "authors": [
+      "Garrison Gager",
+      "Yann Kervran"
+    ],
+    "title": "Security Camera 02",
+    "license": "CC0-1.0",
+    "size": [
+      0.140666,
+      0.208589,
+      0.393785
+    ],
+    "tris": 12477,
+    "sha256": "2312a081ac2b39b213d5086234cc70ecee3a2cf11015e8719f4c22dcb28183cf",
+    "bytes": 591464,
+    "texture_count": 4
+  },
+  "side_table": {
+    "source": "https://polyhaven.com/a/side_table_01",
+    "authors": [
+      "James Ray Cock"
+    ],
+    "title": "Side Table 01",
+    "license": "CC0-1.0",
+    "size": [
+      0.55,
+      0.550662,
+      0.45
+    ],
+    "tris": 2756,
+    "sha256": "6743ca749c06cb1da645a33ed2851fca529a2af2f79e00a4df40f682201de90f",
+    "bytes": 504472,
+    "texture_count": 3
+  },
+  "trash_can": {
+    "source": "https://polyhaven.com/a/metal_trash_can",
+    "authors": [
+      "GurJas Studios"
+    ],
+    "title": "Metal Trash Can",
+    "license": "CC0-1.0",
+    "size": [
+      0.846935,
+      0.90616,
+      0.55629
+    ],
+    "tris": 6428,
+    "sha256": "1cb4f968166d07a1d59b78ab83e06c59381efe6c8780d9f2b80b5894e840f875",
+    "bytes": 409264,
+    "texture_count": 3
+  },
+  "wall_clock": {
+    "source": "https://polyhaven.com/a/wall_clock",
+    "authors": [
+      "PierreB3D"
+    ],
+    "title": "Wall Clock",
+    "license": "CC0-1.0",
+    "size": [
+      0.320491,
+      0.320491,
+      0.047223
+    ],
+    "tris": 3658,
+    "sha256": "10deb685e28ea626b3a449c55fb4cea8c3cfd88c1e1c5a2586ede3e521040c07",
+    "bytes": 314824,
+    "texture_count": 4
+  },
+  "wall_intercom": {
+    "source": "https://polyhaven.com/a/korean_public_payphone_01",
+    "authors": [
+      "UM JOORIN"
+    ],
+    "title": "Korean Public Payphone 01",
+    "license": "CC0-1.0",
+    "size": [
+      0.40057,
+      0.739733,
+      0.301216
+    ],
+    "tris": 48132,
+    "sha256": "bd573d8775eefcdc251e7e1135b08afcc9c1737a6de20ad1b7f65a650e1be4d8",
+    "bytes": 5330248,
+    "texture_count": 3
+  },
+  "wet_floor_sign": {
+    "source": "https://polyhaven.com/a/WetFloorSign_01",
+    "authors": [
+      "Fran Calvente"
+    ],
+    "title": "Wet Floor Sign 01",
+    "license": "CC0-1.0",
+    "size": [
+      0.300055,
+      0.629544,
+      0.358509
+    ],
+    "tris": 228,
+    "sha256": "afc14171cb5aa34d40376847b9faeb6e9f0978dd2169624ca024a0a4635b92d3",
+    "bytes": 265684,
+    "texture_count": 3
+  },
+  "elevator_controls": {
+    "source": "https://www.innerscene.com/tools/library/3d-parts/elevator-car-operating-panel-close-up-7f2b82c1",
+    "authors": [
+      "Innerscene"
+    ],
+    "title": "Elevator Car Operating Panel",
+    "license": "CC0-1.0",
+    "size": [
+      0.8,
+      2.3,
+      0.141101
+    ],
+    "tris": 5108,
+    "sha256": "d9caee5ee8669580485f9164db9e02af3d04e2e0dca6e1ac8c1541e8970d3f9f",
+    "bytes": 394300,
+    "texture_count": 4
+  },
+  "elevator": {
+    "source": "https://www.innerscene.com/tools/library/3d-parts/elevator-landing-entrance-1100-mm-doors-call-station-and-lan-5635f19f",
+    "authors": [
+      "Innerscene"
+    ],
+    "title": "Elevator Landing Entrance 1100 mm",
+    "license": "CC0-1.0",
+    "size": [
+      1.56,
+      2.446002,
+      0.194998
+    ],
+    "tris": 1088,
+    "sha256": "56077cf835d13a5b7fc4d463ab71e80ce5ad44cf4f34c0d06501642bf1867c90",
+    "bytes": 272528,
+    "texture_count": 6
+  },
+  "server_rack": {
+    "source": "https://www.innerscene.com/tools/library/3d-parts/server-rack-42u-600-x-1200-mm-e7dc881a",
+    "authors": [
+      "Innerscene"
+    ],
+    "title": "Server Rack 42U 600 × 1200 mm",
+    "license": "CC0-1.0",
+    "size": [
+      0.600008,
+      2.011901,
+      1.244
+    ],
+    "tris": 720,
+    "sha256": "71d9484833fbcc5ed6c174951c84670db04051b65b6a107824d224e503f5716d",
+    "bytes": 282820,
+    "texture_count": 6
+  },
+  "computer_monitor": {
+    "source": "https://3d.freegameui.net/en/models/room-monitor-kit",
+    "authors": [
+      "Free Game 3D Assets"
+    ],
+    "title": "Room Monitor Kit — Desktop Monitor",
+    "license": "CC0-1.0",
+    "size": [
+      0.62,
+      0.495,
+      0.19
+    ],
+    "tris": 2432,
+    "sha256": "1c1c9334a969160578a56c6012376b2192fe11963102481510c3c1086493e24f",
+    "bytes": 265532,
+    "texture_count": 4
+  },
+  "restroom_sink": {
+    "source": "https://3d.freegameui.net/en/models/restaurant-restroom-fixtures",
+    "authors": [
+      "Free Game 3D Assets"
+    ],
+    "title": "Restaurant Restroom Fixtures — Wash Counter",
+    "license": "CC0-1.0",
+    "size": [
+      0.8,
+      1.82,
+      0.5
+    ],
+    "tris": 652,
+    "sha256": "d2ab893023920383f74b8c21d5154e2ec5261ac570497a4bceb75c9e01a43323",
+    "bytes": 1559896,
+    "texture_count": 2
+  },
+  "restroom_toilet": {
+    "source": "https://3d.freegameui.net/en/models/restaurant-restroom-fixtures",
+    "authors": [
+      "Free Game 3D Assets"
+    ],
+    "title": "Restaurant Restroom Fixtures — Closed Toilet",
+    "license": "CC0-1.0",
+    "size": [
+      0.424996,
+      0.466,
+      0.668512
+    ],
+    "tris": 952,
+    "sha256": "5f470b8df46a687ba8de0a1df5c5aff36fef7055f2cc07a24ac157f8dd790766",
+    "bytes": 205744,
+    "texture_count": 2
+  },
+  "hand_dryer": {
+    "source": "https://3d.freegameui.net/en/models/restaurant-restroom-fixtures",
+    "authors": [
+      "Free Game 3D Assets"
+    ],
+    "title": "Restaurant Restroom Fixtures — Hand Dryer",
+    "license": "CC0-1.0",
+    "size": [
+      0.316,
+      0.268,
+      0.181656
+    ],
+    "tris": 380,
+    "sha256": "c1331e4fd0988c76c50d045d4d2e3d7b48952ff9ac7002d5536e1a80964ebff0",
+    "bytes": 107400,
+    "texture_count": 3
+  },
+  "restroom_paper": {
+    "source": "https://3d.freegameui.net/en/models/restaurant-restroom-fixtures",
+    "authors": [
+      "Free Game 3D Assets"
+    ],
+    "title": "Restaurant Restroom Fixtures — Paper Holder",
+    "license": "CC0-1.0",
+    "size": [
+      0.178,
+      0.14,
+      0.172
+    ],
+    "tris": 140,
+    "sha256": "bf6237be0829e98bb978f80e09ecf87cd07f050b998f5296e3de2687336980da",
+    "bytes": 147280,
+    "texture_count": 3
+  },
+  "task_chair": {
+    "source": "https://3d.freegameui.net/en/models/office-oa-chair-kit",
+    "authors": [
+      "Free Game 3D Assets"
+    ],
+    "title": "Office OA Chair Kit — mid-backed caster chair",
+    "license": "CC0-1.0",
+    "size": [
+      0.64448,
+      0.964,
+      0.697
+    ],
+    "tris": 4756,
+    "sha256": "f10f4d383ddf092c597adc7e2d90e355b66e8fc9dfcb393e76f173ed0c9709b9",
+    "bytes": 664724,
+    "texture_count": 2
+  },
+  "locker_bank": {
+    "source": "https://3d.freegameui.net/en/models/office-locker-kit",
+    "authors": [
+      "Free Game 3D Assets"
+    ],
+    "title": "Office Locker Kit — steel 3-compartment locker",
+    "license": "CC0-1.0",
+    "size": [
+      0.3,
+      1.8,
+      0.5272
+    ],
+    "tris": 2724,
+    "sha256": "ea2dd2ac9d272b7472ed12aad7a1249bd9205cd3e3bb954812ee95d7669c24a4",
+    "bytes": 598684,
+    "texture_count": 3
+  },
+  "office_desk_alt": {
+    "source": "https://3d.freegameui.net/en/models/office-steel-desk-kit",
+    "authors": [
+      "Free Game 3D Assets"
+    ],
+    "title": "Office Steel Desk Kit — double pedestal",
+    "license": "CC0-1.0",
+    "size": [
+      1.6,
+      0.7,
+      0.7
+    ],
+    "tris": 5316,
+    "sha256": "7d8436498d5ced5c3c67ef93e9048fff0b5b54200e14799d263fac4d8ab5abdd",
+    "bytes": 1241832,
+    "texture_count": 2
+  },
+  "printer": {
+    "source": "https://3d.freegameui.net/en/models/room-printer-kit",
+    "authors": [
+      "Free Game 3D Assets"
+    ],
+    "title": "Room Printer Kit — multifunction printer",
+    "license": "CC0-1.0",
+    "size": [
+      0.45,
+      0.349,
+      0.5633
+    ],
+    "tris": 3378,
+    "sha256": "619a09480aafdcb2ab98a3082197b0fe66c88f791bfe7660ecf66fc09f28c9bd",
+    "bytes": 413968,
+    "texture_count": 4
+  },
+  "reception_counter": {
+    "source": "https://3d.freegameui.net/en/models/office-reception-counter-kit",
+    "authors": [
+      "Free Game 3D Assets"
+    ],
+    "title": "Office Reception Counter Kit",
+    "license": "CC0-1.0",
+    "size": [
+      1.8,
+      1.05,
+      0.55
+    ],
+    "tris": 900,
+    "sha256": "7b0e4402a132127c0d21a4c9bc8f7caafc68a9d94824f418b16d8db6a7a0a544",
+    "bytes": 1283492,
+    "texture_count": 3
+  },
+  "control_switches": {
+    "source": "https://www.innerscene.com/tools/library/3d-parts/pushbutton-and-pilot-light-set-22-mm-f71f0cca",
+    "authors": [
+      "Innerscene"
+    ],
+    "title": "Pushbutton and Pilot Light Set, 22 mm",
+    "license": "CC0-1.0",
+    "size": [
+      0.3,
+      0.12,
+      0.067
+    ],
+    "tris": 6868,
+    "sha256": "c2f57db1c81618f97cd0360eaf656b57505ebd318aa7efe26ab6c67c34e709fb",
+    "bytes": 660488,
+    "texture_count": 10
+  }
+}

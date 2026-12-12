@@ -1,0 +1,44 @@
+[remap]
+
+importer="texture"
+type="CompressedTexture2D"
+uid="uid://cpcwugwgpxq7m"
+path.s3tc="res://.godot/imported/reception_counter_office-reception-counter-kit_standing-reception_BaseColor.png-5fd974ee3186f51a2a90f4cde93037c7.s3tc.ctex"
+metadata={
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
+}
+generator_parameters={
+"md5": "04659ed21ac895c47ea45e0d6115b53c"
+}
+
+[deps]
+
+source_file="res://assets/models/third_party/reception_counter_office-reception-counter-kit_standing-reception_BaseColor.png"
+dest_files=["res://.godot/imported/reception_counter_office-reception-counter-kit_standing-reception_BaseColor.png-5fd974ee3186f51a2a90f4cde93037c7.s3tc.ctex"]
+
+[params]
+
+compress/mode=2
+compress/high_quality=false
+compress/lossy_quality=0.7
+compress/uastc_level=0
+compress/rdo_quality_loss=0.0
+compress/hdr_compression=1
+compress/normal_map=0
+compress/channel_pack=0
+mipmaps/generate=true
+mipmaps/limit=-1
+roughness/mode=0
+roughness/src_normal=""
+process/channel_remap/red=0
+process/channel_remap/green=1
+process/channel_remap/blue=2
+process/channel_remap/alpha=3
+process/fix_alpha_border=true
+process/premult_alpha=false
+process/normal_map_invert_y=false
+process/hdr_as_srgb=false
+process/hdr_clamp_exposure=false
+process/size_limit=0
+detect_3d/compress_to=0

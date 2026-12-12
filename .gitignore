@@ -1,0 +1,23 @@
+# Godot generated editor/import state
+/.godot/
+/build/
+/dist/
+/export_credentials.cfg
+*.translation
+
+# Local music override; redistribution rights are not yet verified.
+/assets/audio/music/bgm1.mp3
+/assets/audio/music/bgm1.mp3.import
+
+# OS metadata, local secrets and generated release packages
+.DS_Store
+._*
+.env
+.env.*
+*.pem
+*.p12
+*.mobileprovision
+*.dmg
+*.pkg
+*.pck
+*.app/

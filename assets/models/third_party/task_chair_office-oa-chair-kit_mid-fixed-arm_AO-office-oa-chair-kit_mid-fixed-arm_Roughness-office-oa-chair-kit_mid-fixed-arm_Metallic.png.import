@@ -1,0 +1,44 @@
+[remap]
+
+importer="texture"
+type="CompressedTexture2D"
+uid="uid://diduy1egii01"
+path.s3tc="res://.godot/imported/task_chair_office-oa-chair-kit_mid-fixed-arm_AO-office-oa-chair-kit_mid-fixed-arm_Roughness-office-oa-chair-kit_mid-fixed-arm_Metallic.png-0f68dcbf9fd552174f73d7731cd65e20.s3tc.ctex"
+metadata={
+"imported_formats": ["s3tc_bptc"],
+"vram_texture": true
+}
+generator_parameters={
+"md5": "a21b0bed89e5766362def3151973bc9e"
+}
+
+[deps]
+
+source_file="res://assets/models/third_party/task_chair_office-oa-chair-kit_mid-fixed-arm_AO-office-oa-chair-kit_mid-fixed-arm_Roughness-office-oa-chair-kit_mid-fixed-arm_Metallic.png"
+dest_files=["res://.godot/imported/task_chair_office-oa-chair-kit_mid-fixed-arm_AO-office-oa-chair-kit_mid-fixed-arm_Roughness-office-oa-chair-kit_mid-fixed-arm_Metallic.png-0f68dcbf9fd552174f73d7731cd65e20.s3tc.ctex"]
+
+[params]
+
+compress/mode=2
+compress/high_quality=false
+compress/lossy_quality=0.7
+compress/uastc_level=0
+compress/rdo_quality_loss=0.0
+compress/hdr_compression=1
+compress/normal_map=0
+compress/channel_pack=0
+mipmaps/generate=true
+mipmaps/limit=-1
+roughness/mode=0
+roughness/src_normal=""
+process/channel_remap/red=0
+process/channel_remap/green=1
+process/channel_remap/blue=2
+process/channel_remap/alpha=3
+process/fix_alpha_border=true
+process/premult_alpha=false
+process/normal_map_invert_y=false
+process/hdr_as_srgb=false
+process/hdr_clamp_exposure=false
+process/size_limit=0
+detect_3d/compress_to=0
