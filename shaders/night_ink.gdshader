@@ -1,9 +1,9 @@
 shader_type spatial;
 render_mode unshaded, fog_disabled, cull_disabled, depth_draw_never, depth_test_disabled, shadows_disabled;
 
-// Compatibility / WebGL 2. One opaque scene sample and a five-point
+// Compatibility / WebGL 2. A cross-shaped scene wash and a five-point
 // depth stencil. No normal/roughness buffer, mip chain or history texture.
-uniform sampler2D scene : hint_screen_texture, repeat_disable, filter_nearest;
+uniform sampler2D scene : hint_screen_texture, repeat_disable, filter_linear;
 uniform sampler2D z_tex : hint_depth_texture, repeat_disable, filter_nearest;
 const vec3 LUMA = vec3(.2126, .7152, .0722);
 
@@ -39,9 +39,18 @@ void fragment() {
 	vec2 curve = vec2(2.*z-l-r, 2.*z-t-b);
 	float jump = max(curve.x,curve.y) / max(z,.00045);
 	float edge = smoothstep(.008,.054,jump);
-	vec3 base = OUTPUT_IS_SRGB ? max(raw,vec3(0.)) : sqrt(max(raw,vec3(0.)));
+	// Soften isolated fabric speckles before painting tone steps. Never
+	// wash across a silhouette, a light source or a high contrast trim.
+	vec2 g = px*.66;
+	vec3 c = textureLod(scene,uv+g,0.).rgb + textureLod(scene,uv-g,0.).rgb;
+	c += textureLod(scene,uv+vec2(g.x,-g.y),0.).rgb + textureLod(scene,uv+vec2(-g.x,g.y),0.).rgb;
+	c *= .25;
+	float dz = max(abs(curve.x),abs(curve.y)) / max(z,.00045);
+	float soften = (1.-smoothstep(.01,.04,dz))*(1.-smoothstep(.07,.18,abs(dot(raw-c,LUMA))));
+	vec3 color = mix(raw,c,.89*soften);
+	vec3 base = OUTPUT_IS_SRGB ? max(color,vec3(0.)) : sqrt(max(color,vec3(0.)));
 	float y = dot(base,LUMA);
-	float detail = smoothstep(.038,.165,length(vec2(dFdx(y),dFdy(y))));
+	float detail = smoothstep(.058,.155,length(vec2(dFdx(y),dFdy(y))));
 	// Reconstruct the position only once, with OpenGL's [-1,1] clip range.
 	// Project it on a slanted plane for quiet, stable brush fibres.
 	vec3 ndc = vec3(uv*2.-1.,OUTPUT_IS_SRGB ? z*2.-1. : z);
@@ -51,14 +60,14 @@ void fragment() {
 	float footprint = max(length(dFdx(strokes)),length(dFdy(strokes)));
 	float wash = grain(strokes*vec2(5.5,18.))*(1.-smoothstep(.026,.12,footprint));
 	float exposed = smoothstep(.025,.105,y)*(1.-smoothstep(.86,1.05,y));
-	float steps = (y+.028+.034*wash)*8.0;
+	float steps = (y+.028+.011*wash)*8.0;
 	float level = (floor(steps)+smoothstep(.28,.72,fract(steps)))/8.0-.028;
 	float ink_value = mix(y,level,.83*exposed);
 	vec3 tint = mix(vec3(.79,.94,1.105),vec3(1.095,1.02,.86),smoothstep(.145,.56,y));
 	vec3 paint = max(mix(vec3(y),base,1.13),vec3(0.));
 	paint *= mix(vec3(1.),tint,.80*exposed);
-	paint *= (1.+(ink_value-y)/max(y,.13))*(1.+.061*wash*exposed);
-	paint *= mix(vec3(1.),vec3(.24,.31,.44),max(edge,.41*detail)*smoothstep(.04,.22,y));
+	paint *= (1.+(ink_value-y)/max(y,.13))*(1.+.033*wash*exposed);
+	paint *= mix(vec3(1.),vec3(.24,.31,.44),max(edge,.38*detail)*smoothstep(.04,.22,y));
 	float valid = smoothstep(.000015,.00009,z);
 	vec3 result = mix(base,paint,valid);
 	ALBEDO = OUTPUT_IS_SRGB ? result : result*result;
