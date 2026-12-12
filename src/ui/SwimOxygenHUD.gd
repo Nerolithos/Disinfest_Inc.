@@ -10,6 +10,9 @@ var pressing:=false
 var display_hud:=false
 func _ready() -> void:
 	mouse_filter=Control.MOUSE_FILTER_IGNORE
+	if OS.has_feature("web"):
+		_typeface = preload("res://src/ui/ShiftTypography.gd").ui_font()
+		return
 	var font:=SystemFont.new()
 	font.font_names=PackedStringArray(["Avenir Next","PingFang SC","Noto Sans CJK SC"])
 	_typeface=font

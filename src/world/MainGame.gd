@@ -356,6 +356,15 @@ func _unhandled_input(event: InputEvent) -> void:
 	if _is_paused or _inv_open or _player.is_dead:
 		return
 
+	# Browsers release the pointer on Escape or tab focus loss. A real click can restore it.
+	if OS.has_feature("web") and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
+		if event is InputEventMouseButton:
+			if event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+				Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+			get_viewport().set_input_as_handled()
+			return
+		if event is InputEventMouseMotion:
+			return
 	if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 		_camera_rig.handle_mouse_motion((event as InputEventMouseMotion).screen_relative)
 	else:
