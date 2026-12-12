@@ -527,7 +527,7 @@ func _place_practical(at: Vector3, tint: Color, energy: float, light_range: floa
 	light.light_energy = energy
 	light.shadow_blur = 1.35
 	light.shadow_normal_bias = 0.38
-	light.shadow_enabled = shadows
+	light.shadow_enabled = shadows and not OS.has_feature("web")
 	light.set_meta("base_energy", energy)
 	fixture.add_child(light)
 	floor_lights.append(light)

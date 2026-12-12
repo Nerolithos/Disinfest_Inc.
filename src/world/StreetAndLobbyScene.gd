@@ -72,7 +72,7 @@ func _build_environment() -> void:
 	sun.light_energy = 0.71
 	sun.shadow_blur = 1.65
 	sun.directional_shadow_max_distance = 54.0
-	sun.shadow_enabled = true
+	sun.shadow_enabled = not OS.has_feature("web")
 	sun.rotation_degrees = Vector3(-48, 32, 0)
 	add_child(sun)
 
@@ -210,7 +210,7 @@ func _build_modernist_lobby() -> void:
 			light.spot_range = 13.0 if is_reception else 10.5
 			light.spot_angle = 62.0
 			light.spot_attenuation = 0.78
-			light.shadow_enabled = is_reception
+			light.shadow_enabled = is_reception and not OS.has_feature("web")
 			add_child(light)
 			_lobby_lights.append(light)
 	var doorway_spill := OmniLight3D.new()
@@ -267,7 +267,7 @@ func _build_modernist_lobby() -> void:
 	task_light.light_color = Color(1.0, 0.84, 0.65)
 	task_light.light_energy = 1.44
 	task_light.shadow_blur = 1.55
-	task_light.shadow_enabled = true
+	task_light.shadow_enabled = not OS.has_feature("web")
 	add_child(task_light)
 	var sign_wash := SpotLight3D.new()
 	sign_wash.name = "ReceptionSignWash"

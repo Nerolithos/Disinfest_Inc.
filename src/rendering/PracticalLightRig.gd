@@ -21,7 +21,7 @@ func configure(env: Environment, theme: String) -> void:
 	env.ssao_light_affect = 0.48
 	env.ssao_sharpness = 0.89
 	env.tonemap_exposure = 0.93 if lobby else 0.98
-	env.ambient_light_energy = 0.31 if lobby else 0.28
+	env.ambient_light_energy = (0.37 if lobby else 0.36) if OS.has_feature("web") else (0.31 if lobby else 0.28)
 	env.ambient_light_color = env.ambient_light_color.lerp(Color("#aec5cf"), 0.38)
 	# Only trace opaque polished finishes on Forward+. Matte rooms, blackout
 	# levels and tactical cutaways don't pay for this full-frame pass.
@@ -42,7 +42,7 @@ func cutaway(iso: bool) -> void:
 
 func follow(lights: Array[Light3D], at: Vector3, iso: bool) -> void:
 	cutaway(iso)
-	if lights.is_empty() or at.distance_squared_to(_last_position) < RESELECT_DISTANCE_SQUARED:
+	if OS.has_feature("web") or lights.is_empty() or at.distance_squared_to(_last_position) < RESELECT_DISTANCE_SQUARED:
 		return
 	_last_position = at
 	var first: Light3D

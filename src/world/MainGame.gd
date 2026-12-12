@@ -30,6 +30,8 @@ var _presentation := ConfigFile.new()
 func _ready() -> void:
 	# The controller must receive Esc even when the world is paused.
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	if OS.has_feature("web"):
+		get_viewport().msaa_3d = Viewport.MSAA_DISABLED
 	_world_container = Node3D.new()
 	_world_container.name = "WorldContainer"
 	_world_container.process_mode = Node.PROCESS_MODE_PAUSABLE
@@ -283,6 +285,8 @@ func _advance_to_floor(next_floor: int) -> void:
 	if _stair_transition or not GameState.demo_floor_allowed(next_floor):
 		return
 	var staged := OS.has_feature("web") or "--qa-stage-stair-load" in OS.get_cmdline_user_args()
+	var viewport := get_viewport()
+	var was_3d_disabled := viewport.disable_3d
 	if staged:
 		_stair_transition = true
 		_sync_pause_state()
@@ -292,10 +296,15 @@ func _advance_to_floor(next_floor: int) -> void:
 		await get_tree().process_frame
 		await get_tree().physics_frame
 		await get_tree().process_frame
+		# The opaque curtain does not otherwise skip rendering the old and partial new world.
+		viewport.disable_3d = true
 	_player._charge.recover()
 	await _load_floor(next_floor, "", false, true, staged)
 	GameState.save_game()
 	if staged:
+		viewport.disable_3d = was_3d_disabled
+		# Render the arrival behind the curtain before restoring input.
+		await get_tree().process_frame
 		await get_tree().process_frame
 		_stair_curtain.queue_free()
 		_stair_curtain = null
