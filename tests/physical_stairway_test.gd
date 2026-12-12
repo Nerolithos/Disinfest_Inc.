@@ -11,6 +11,9 @@ var state
 var climbed_height := 0.0
 var _capture_dir := ""
 var _capture_mid := false
+var _upper_doors_used := 0
+var _staged_frames := 0
+var _staged_source_present := false
 
 func _initialize() -> void:
 	call_deferred("_run")
@@ -32,8 +35,14 @@ func _look_toward(horizontal: Vector3) -> void:
 func _hold_toward(target: Vector3, radius: float = 0.20, frames_max: int = 1500, expected_floor: int = -1, stair: Node3D = null) -> bool:
 	Input.action_press("move_forward")
 	var reached := false
+	var opened_upper := false
+	var old_floor: int = state.current_floor
 	for _i in range(frames_max):
-		if expected_floor >= 0 and state.current_floor == expected_floor:
+		if game._stair_transition:
+			_staged_frames += 1
+			if is_instance_valid(stair) and state.current_floor == old_floor:
+				_staged_source_present = true
+		if expected_floor >= 0 and state.current_floor == expected_floor and not game._stair_transition:
 			reached = true
 			break
 		if is_instance_valid(stair):
@@ -41,12 +50,32 @@ func _hold_toward(target: Vector3, radius: float = 0.20, frames_max: int = 1500,
 			if _capture_mid and climbed_height > 1.22:
 				_capture_mid = false
 				await _capture("02_held_movement_midflight")
+			if not opened_upper and stair._upper_interactor.enabled and expected_floor >= 0:
+				Input.action_release("move_forward")
+				await _frames(6)
+				_check(state.current_floor == old_floor and not stair.upper_door_open
+					and stair._upper_leaf.visible and stair._upper_leaf.collision_layer == 1,
+					"arrive on the actual %dF landing facing an already closed exit leaf" % old_floor)
+				if old_floor == 0:
+					await _capture("02a_upper_landing_closed_leaf")
+				_activate_e()
+				await _frames(31)
+				_check(stair.upper_door_open and state.current_floor == old_floor,
+					"upper E opens the door but displacement still determines the new floor")
+				_upper_doors_used += 1
+				opened_upper=true
+				Input.action_press("move_forward")
 		var d: Vector3 = target - player.global_position
 		d.y = 0.0
 		if d.length() < radius:
-			reached = true
-			break
-		_look_toward(d)
+			if expected_floor < 0:
+				reached = true
+				break
+			# Contract: movement is held through the threshold, then wait for
+			# the staged transaction instead of walking out of the new spawn.
+			Input.action_release("move_forward")
+		else:
+			_look_toward(d)
 		await physics_frame
 	Input.action_release("move_forward")
 	await _frames(11)
@@ -235,6 +264,11 @@ func _run() -> void:
 	climbed_height = 0.0
 	await _hold_toward(boss_end,0.12,250,11,boss_exit)
 	_check(state.current_floor == 11 and climbed_height > 2.63, "10F to 11F reached by climbing after the Boss authorization")
+	_check(_upper_doors_used >= 4, "traversed four real upper-door interlocks")
+	if OS.has_feature("web") or "--qa-stage-stair-load" in OS.get_cmdline_user_args():
+		_check(_staged_frames>=20 and _staged_source_present,
+			"staged transactions yield many frames and retain the old landing until loading curtain paints")
+		print("STAIR_STAGED_FRAMES=",_staged_frames)
 	print("STAIRWAY RUNTIME %d/%d" % [checks-failures,checks])
 	for action in ["move_forward", "sprint"]: Input.action_release(action)
 	paused = false

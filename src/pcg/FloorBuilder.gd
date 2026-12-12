@@ -56,14 +56,18 @@ var _placement_tops: Array[Dictionary] = []
 var _placement_solids: Array[Dictionary] = []
 
 
-func build_from_blueprint(bp: FloorBlueprint, player_ref: Node3D, from_stairs: bool = false) -> void:
+# Desktop and direct loads can remain synchronous. Single-thread Web exports
+# yield at coarse scene phases and time-slice the largest incremental grid loop.
+func build_from_blueprint(bp: FloorBlueprint, player_ref: Node3D, from_stairs: bool = false, staged: bool = false) -> void:
 	blueprint = bp
 	theme_data = FloorThemes.get_theme(bp.theme_id)
 	spawn_position = bp.cell_to_world(bp.spawn_cell, 0.08)
 
 	_plan_stairs(from_stairs)
 	_build_environment()
-	_build_architecture_and_navigation()
+	if staged: await get_tree().process_frame
+	await _build_architecture_and_navigation(staged)
+	if staged: await get_tree().process_frame
 	_build_physical_stairs()
 	_build_doors()
 	if bp.theme_id == "SUBMERGED":
@@ -72,7 +76,9 @@ func build_from_blueprint(bp: FloorBlueprint, player_ref: Node3D, from_stairs: b
 		submerged_field.configure(bp, player_ref)
 		add_child(submerged_field)
 		submerged_field.build(arrival_stair, stairwell, _exit_stair_plan.get("lane", []))
+	if staged: await get_tree().process_frame
 	_build_furniture()
+	if staged: await get_tree().process_frame
 	for room:Dictionary in bp.rooms:
 		if room.has("armoury"):
 			var depot := preload("res://src/rendering/ArchiveArmoury.gd").new()
@@ -84,6 +90,7 @@ func build_from_blueprint(bp: FloorBlueprint, player_ref: Node3D, from_stairs: b
 		if not plan.is_empty() and plan["exterior"]:
 			stair_wall_cells.append(plan["wall"])
 	_dream_overhead = DREAM_THEME_ART.populate(self, blueprint, stair_wall_cells, player_ref)
+	if staged: await get_tree().process_frame
 	_dream_overhead.append_array(MECHANICAL_SERVICES.populate(self, blueprint, nav_region, stair_wall_cells))
 	if surreal_blackout:
 		var wear: Array[Dictionary] = []
@@ -97,9 +104,14 @@ func build_from_blueprint(bp: FloorBlueprint, player_ref: Node3D, from_stairs: b
 		surreal_blackout.add_spalls(bp,wear,protected)
 		_dream_overhead.append_array(surreal_blackout.failures)
 	# Bake with permanent furniture, not the removable security doors.
+	# This engine operation stays synchronous on the Web no-threads template,
+	# but no longer shares its frame with the rest of floor construction.
+	if staged: await get_tree().process_frame
 	nav_region.bake_navigation_mesh(false)
+	if staged: await get_tree().process_frame
 	_build_interactables_and_cctv()
 	_build_pickups()
+	if staged: await get_tree().process_frame
 	_build_enemies(player_ref)
 	_build_fog_of_war_shrouds()
 
@@ -224,7 +236,7 @@ func _build_environment() -> void:
 	add_child(dir_l)
 
 
-func _build_architecture_and_navigation() -> void:
+func _build_architecture_and_navigation(staged: bool = false) -> void:
 	var cs := blueprint.cell_size
 	var ch := blueprint.ceiling_height
 	var shadow_tint: Color = theme_data.get("shadow_tint", Color(0.32, 0.34, 0.40))
@@ -302,7 +314,11 @@ func _build_architecture_and_navigation() -> void:
 	var wall_box := BoxShape3D.new()
 	wall_box.size = Vector3(cs, ch, cs)
 
+	var batch_started := Time.get_ticks_usec()
 	for y in range(blueprint.grid_h):
+		if staged and Time.get_ticks_usec()-batch_started >= 5000:
+			await get_tree().process_frame
+			batch_started = Time.get_ticks_usec()
 		for x in range(blueprint.grid_w):
 			var c := blueprint.get_cell(x, y)
 			if c == FloorBlueprint.CellType.VOID:

@@ -19,6 +19,8 @@ var _is_playing: bool = false
 var _is_paused: bool = false
 var _inv_open: bool = false
 var _boss_decision_open: bool = false
+var _stair_transition := false
+var _stair_curtain: CanvasLayer
 var _next_objective_refresh: float = 0.0
 const PRESENTATION_PATH := "user://presentation.cfg"
 const SHAKE_STRENGTHS := [1.0, 0.45, 0.0]
@@ -152,7 +154,7 @@ func _open_boss_choice(floor_number: int) -> void:
 
 
 func _sync_pause_state() -> void:
-	get_tree().paused = not _is_playing or _is_paused or _inv_open or _boss_decision_open or _player.is_dead
+	get_tree().paused = not _is_playing or _is_paused or _inv_open or _boss_decision_open or _stair_transition or _player.is_dead
 	AudioManager.set_music_ducked(_is_playing and get_tree().paused)
 
 
@@ -173,7 +175,8 @@ func _return_to_title() -> void:
 	_sync_pause_state()
 
 
-func _load_floor(floor_num: int, forced_theme: String = "", restore_saved_keys: bool = false, from_stairs: bool = false) -> void:
+func _load_floor(floor_num: int, forced_theme: String = "", restore_saved_keys: bool = false,
+		from_stairs: bool = false, staged: bool = false) -> void:
 	if not GameState.demo_floor_allowed(floor_num):
 		return
 	if _player.has_method("cancel_rifle_scope"):
@@ -187,7 +190,10 @@ func _load_floor(floor_num: int, forced_theme: String = "", restore_saved_keys: 
 		_current_scene.queue_free()
 		_current_scene = null
 	_current_blueprint = null
-	GameState.current_floor = floor_num
+	# Let the old tree's deferred frees run before allocating the new floor.
+	if staged: await get_tree().process_frame
+	if not staged:
+		GameState.current_floor = floor_num
 	GameState.highest_floor_reached = maxi(GameState.highest_floor_reached, floor_num)
 	if not restore_saved_keys:
 		GameState.floor_keys.clear()
@@ -222,12 +228,14 @@ func _load_floor(floor_num: int, forced_theme: String = "", restore_saved_keys: 
 
 	# Deterministically generate procedural tower floor
 	var bp := FloorGenerator.generate_floor(GameState.global_seed, floor_num, GameState.GENERATOR_VERSION, forced_theme)
+	if staged: await get_tree().process_frame
 	_current_blueprint = bp
 	_ui.set_flood_controls(bp.theme_id == "SUBMERGED")
 	var fb := FloorBuilder.new()
 	fb.name = "TowerFloor_%d" % floor_num
 	_world_container.add_child(fb)
-	fb.build_from_blueprint(bp, _player, from_stairs)
+	await fb.build_from_blueprint(bp, _player, from_stairs, staged)
+	GameState.current_floor = floor_num
 	fb.floor_transition_requested.connect(_advance_to_floor)
 	fb.boss_victory_choice_requested.connect(_open_boss_choice)
 	_current_scene = fb
@@ -267,11 +275,45 @@ func _load_floor(floor_num: int, forced_theme: String = "", restore_saved_keys: 
 
 
 func _advance_to_floor(next_floor: int) -> void:
-	if not GameState.demo_floor_allowed(next_floor):
+	if _stair_transition or not GameState.demo_floor_allowed(next_floor):
 		return
+	var staged := OS.has_feature("web") or "--qa-stage-stair-load" in OS.get_cmdline_user_args()
+	if staged:
+		_stair_transition = true
+		_sync_pause_state()
+		_show_stair_curtain(next_floor)
+		# Keep the climbed landing until the loading overlay has had a frame
+		# to paint. A deferred signal alone doesn't yield a rendered frame.
+		await get_tree().process_frame
+		await get_tree().process_frame
 	_player._charge.recover()
-	_load_floor(next_floor, "", false, true)
+	await _load_floor(next_floor, "", false, true, staged)
 	GameState.save_game()
+	if staged:
+		await get_tree().process_frame
+		_stair_curtain.queue_free()
+		_stair_curtain = null
+		_stair_transition = false
+		_sync_pause_state()
+
+func _show_stair_curtain(next_floor: int) -> void:
+	_stair_curtain = CanvasLayer.new()
+	_stair_curtain.layer = 90
+	add_child(_stair_curtain)
+	var shade := ColorRect.new()
+	shade.color = Color(.046,.063,.067,1.0)
+	shade.mouse_filter = Control.MOUSE_FILTER_STOP
+	shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_stair_curtain.add_child(shade)
+	var caption := Label.new()
+	caption.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	caption.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	caption.text = "STAIRWELL  /  %02dF\nLoading next floor..." % next_floor
+	caption.add_theme_font_size_override("font_size", 23)
+	caption.add_theme_color_override("font_color", Color(.78,.89,.83))
+	caption.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	caption.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	shade.add_child(caption)
 
 
 func _refresh_objective() -> void:
@@ -344,7 +386,7 @@ func _process(delta: float) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if not _is_playing or _player.is_dead or _boss_decision_open:
+	if not _is_playing or _player.is_dead or _boss_decision_open or _stair_transition:
 		return
 	if event.is_action_pressed("pause_menu"):
 		if _inv_open:

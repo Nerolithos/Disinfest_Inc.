@@ -29,6 +29,10 @@ var gate_check := Callable()
 var door_open := false
 var _latched := false
 var _door_body: StaticBody3D
+var _upper_leaf: StaticBody3D
+var _upper_interactor: Interactable
+var upper_door_open := false
+var _upper_opening := false
 var _arrival_hinge: Node3D
 var _arrival_actor: Node3D
 var _arrival_tween: Tween
@@ -225,8 +229,48 @@ func _build_stair_geometry() -> void:
 		_box(self, "ExitWayfindingStrip", Vector3(0,FLIGHT_RISE+2.43,threshold), Vector3(0.90,0.13,0.14), _lighting)
 		_label("%02dF  /  EXIT" % target_floor, Vector3(0,FLIGHT_RISE+2.425,threshold-0.09), PI, 0.0040, Color(0.18,0.26,0.22))
 		_box(self, "LandingEdgeBand", Vector3(0,FLIGHT_RISE+0.015,z_end+0.69), Vector3(1.5,0.02,0.14), _nosing)
+		_build_upper_leaf(threshold+.10)
 	else:
 		_label("%02dF  /  OFFICE" % target_floor, Vector3(0,2.55,0.151), 0.0, 0.0065, Color(0.75,0.86,0.76))
+
+func _build_upper_leaf(z: float) -> void:
+	# This door belongs to the outgoing flight, so it exists before requesting
+	# a new floor. The next floor's arrival door is a separate, closed leaf.
+	_upper_leaf = _box(self, "UpperLandingFireDoor", Vector3(0,FLIGHT_RISE+DOOR_HEIGHT*.5,z),
+		Vector3(1.56,DOOR_HEIGHT,.13), _paint, true) as StaticBody3D
+	_box(_upper_leaf,"UpperPushBar",Vector3(0,-.15,-.117),Vector3(1.00,.095,.07),_steel)
+	_box(_upper_leaf,"UpperFrostedFrame",Vector3(.25,.52,-.079),Vector3(.39,.46,.034),_steel)
+	_box(_upper_leaf,"UpperFrostedPane",Vector3(.25,.52,-.10),Vector3(.32,.38,.016),_lighting)
+	_upper_interactor = Interactable.new()
+	_upper_interactor.name = "UpperLandingDoorUse"
+	_upper_interactor.position = Vector3(0,FLIGHT_RISE+1.0,z-.17)
+	_upper_interactor.kind = "stair_top_fire_door"
+	_upper_interactor.prompt_text = "[E] 推开出楼梯间防火门"
+	_upper_interactor.enabled = false
+	_upper_interactor.triggered.connect(_open_upper_door)
+	add_child(_upper_interactor)
+
+func _open_upper_door(_node: Interactable, actor: Node) -> void:
+	if not door_open or _upper_opening or upper_door_open or actor != _player or not is_instance_valid(_player):
+		return
+	var p := to_local(_player.global_position)
+	if not _on_upper_landing(p):
+		return
+	_upper_opening = true
+	_upper_interactor.enabled = false
+	var swing := create_tween().set_process_mode(Tween.TWEEN_PROCESS_PHYSICS)
+	swing.tween_property(_upper_leaf,"position:x",-1.67,.36).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	swing.tween_callback(func() -> void:
+		_upper_leaf.hide()
+		_upper_leaf.set_deferred("collision_layer",0)
+		upper_door_open = true
+		_upper_opening = false
+	)
+	AudioManager.play_door(_upper_leaf.global_position,true,"metal",-8.0)
+
+func _on_upper_landing(p: Vector3) -> bool:
+	return absf(p.x) <= CLEAR_WIDTH*.5 and p.y >= FLIGHT_RISE-.18 and p.y <= FLIGHT_RISE+.78 \
+		and p.z >= throat_depth+ENTRY_PAD+FLIGHT_RUN-.04 and p.z <= throat_depth+ANNEX_LENGTH-.12
 
 func _make_walkable_hull(from_z: float, to_z: float, end_z: float, rise: float) -> void:
 	# Three stitched collision planes share both seams. Separate box landings
@@ -395,9 +439,10 @@ func _physics_process(_dt: float) -> void:
 	if _latched or not door_open or not is_instance_valid(_player):
 		return
 	var p := to_local(_player.global_position)
-	if absf(p.x) > CLEAR_WIDTH * 0.5 or p.y < FLIGHT_RISE - 0.18 or p.y > FLIGHT_RISE + 0.78:
+	if not upper_door_open:
+		_upper_interactor.enabled = not _upper_opening and _on_upper_landing(p)
 		return
-	if p.z < _landing_z() or p.z > throat_depth + ANNEX_LENGTH - 0.12:
+	if not _on_upper_landing(p) or p.z < _landing_z():
 		return
 	_latched = true
 	call_deferred("_emit_transition")
