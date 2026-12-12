@@ -28,6 +28,7 @@ var shake_strength := 1.0
 
 var _target_node: Node3D
 var _camera: Camera3D
+var _illustration: MeshInstance3D
 var _camera_cast := PhysicsShapeQueryParameters3D.new()
 var _pivot: Node3D
 var _fp_anchor: Node3D
@@ -79,6 +80,9 @@ func setup(target: Node3D) -> void:
 	_camera.far = 360.0
 	_camera.current = true
 	add_child(_camera)
+	if DisplayServer.get_name() != "headless":
+		_illustration = preload("res://src/rendering/IllustrationPass.gd").new()
+		_camera.add_child(_illustration)
 
 	var scope_layer := CanvasLayer.new()
 	scope_layer.name = "ScopePresentation"
@@ -101,7 +105,21 @@ func get_third_person_distance() -> float:
 	return THIRD_PERSON_CAMERA_DISTANCES[_third_person_zoom_step]
 
 
+func set_illustrated(value: bool) -> void:
+	if is_instance_valid(_illustration):
+		_illustration.change_style(value)
+
+
+func is_illustrated() -> bool:
+	return is_instance_valid(_illustration) and _illustration.visible
+
+
 func _unhandled_key_input(event: InputEvent) -> void:
+	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_F6 and is_instance_valid(_illustration):
+		if not get_tree().paused and not event.ctrl_pressed and not event.meta_pressed and not event.alt_pressed:
+			set_illustrated(not is_illustrated())
+			get_viewport().set_input_as_handled()
+			return
 	if not is_instance_valid(_camera) or get_tree().paused or get_effective_mode() != Mode.THIRD_PERSON:
 		return
 	var key := event as InputEventKey

@@ -16,8 +16,6 @@ signal boss_continue_chosen(next_floor: int)
 signal retry_floor_requested()
 
 var _title_panel: Control
-var _seed_input: LineEdit
-var _continue_btn: Button
 
 var _hud_root: Control
 var _badge_label: Label
@@ -57,6 +55,9 @@ const ShiftConsole := preload("res://src/ui/NightShiftConsole.gd")
 const Notebook := preload("res://src/ui/FieldNotebook.gd")
 var _inv_panel: Notebook
 
+var presentation_camera: CameraRig
+var _illustration_button: Button
+var _save_button: Button
 var _pause_panel: PanelContainer
 var _shake_option: OptionButton
 var _controls_hint: Label
@@ -113,7 +114,9 @@ func _build_hud() -> void:
 	_hud_root = Control.new()
 	_hud_root.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_hud_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	# Captured pointer events land at the crosshair before _unhandled_input.
+	# A captured pointer is always at the centre of the viewport. This HUD is
+	# display-only; also ignore its children, especially the 4 px reticle.
+	# Menus and the field notebook are separate siblings and remain interactive.
 	_hud_root.mouse_behavior_recursive = Control.MOUSE_BEHAVIOR_DISABLED
 	add_child(_hud_root)
 
@@ -336,131 +339,9 @@ func _make_vital_row(parent: VBoxContainer, label_txt: String, fill_col: Color) 
 	return pb
 
 
-func _menu_text(parent: Control, text: String, pts: int, ink: Color) -> Label:
-	var line := Label.new()
-	line.text = text
-	line.add_theme_font_size_override("font_size", pts)
-	line.add_theme_color_override("font_color", ink)
-	parent.add_child(line)
-	return line
-
-
-func _desk_button(parent: Control, text: String, handler: Callable, accent := Color("#c1c6bc"), primary := false) -> Button:
-	var button := Button.new()
-	button.text = text
-	button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	button.custom_minimum_size.y = 40 if primary else 34
-	button.add_theme_font_size_override("font_size", 16 if primary else 14)
-	for state in ["normal", "hover", "pressed", "focus", "hover_pressed"]:
-		var hover: bool = state == "hover" or state == "focus"
-		var bg := Color("#222d2d").lightened(.10 if hover else 0.0)
-		if primary:
-			bg = accent.lightened(.095 if hover else 0.0)
-		if state.ends_with("pressed"):
-			bg = bg.darkened(.14)
-		var style := _make_matte_style(bg, accent, 1 if state == "focus" else 0, 1)
-		style.content_margin_left = 7
-		style.content_margin_right = 7
-		style.content_margin_top = 5
-		style.content_margin_bottom = 5
-		if text.contains("\n"):
-			style.border_width_top = 2
-		button.add_theme_stylebox_override(state, style)
-	for state in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color", "font_hover_pressed_color"]:
-		button.add_theme_color_override(state, Color("#18231f") if primary else accent)
-	button.pressed.connect(handler)
-	parent.add_child(button)
-	return button
-
-
 func _build_title_menu() -> void:
-	_title_panel = Control.new()
-	_title_panel.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_title_panel = preload("res://release/ReleaseDesk.gd").new()
 	add_child(_title_panel)
-
-	var dim := ColorRect.new()
-	dim.set_anchors_preset(Control.PRESET_FULL_RECT)
-	dim.color = Color(0.06, 0.07, 0.08, 0.44)
-	_title_panel.add_child(dim)
-
-	var box := PanelContainer.new()
-	box.set_anchors_preset(Control.PRESET_CENTER_LEFT)
-	box.offset_left = 52
-	box.offset_right = 504
-	box.offset_top = -230
-	box.offset_bottom = 230
-	box.grow_vertical = Control.GROW_DIRECTION_BOTH
-	var cover := _make_matte_style(Color("#151c1cf5"), Color("#bfae87"), 0)
-	cover.border_width_top = 3
-	cover.content_margin_left = 22
-	cover.content_margin_right = 22
-	cover.content_margin_top = 18
-	cover.content_margin_bottom = 18
-	box.add_theme_stylebox_override("panel", cover)
-	_title_panel.add_child(box)
-
-	var vb := VBoxContainer.new()
-	vb.add_theme_constant_override("separation", 10)
-	box.add_child(vb)
-	_menu_text(vb, "ARCHITECTURAL ANOMALY INVESTIGATION BUREAU     /     0419", 11, Color("#caba95"))
-	_menu_text(vb, "THE BUILDING NEVER ENDS", 27, Color("#f2efe2"))
-	_menu_text(vb, "登记楼层  10 层      /      实测高度  不明", 14, Color("#abb5af"))
-
-	var seed_row := HBoxContainer.new()
-	vb.add_child(seed_row)
-	var slb := _menu_text(seed_row, "调查种子   SEED", 13, Color("#d6d7c8"))
-	slb.custom_minimum_size = Vector2(130,30)
-	slb.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	_seed_input = LineEdit.new()
-	_seed_input.text = str(GameState.global_seed)
-	_seed_input.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_seed_input.add_theme_font_size_override("font_size", 15)
-	seed_row.add_child(_seed_input)
-
-	_desk_button(vb, "开始调查    /    00F 街边与大堂", func(): start_new_game.emit(_parse_seed(), 0), Color("#e1d1ac"), true)
-	_continue_btn = _desk_button(vb, "继续上次调查存档", func(): continue_saved_game.emit())
-	_continue_btn.visible = GameState.has_save_file()
-
-	var q_row := HBoxContainer.new()
-	q_row.add_theme_constant_override("separation", 6)
-	vb.add_child(q_row)
-	for item in [["直达 01F", 1], ["直达 02F", 2], ["05F 补给屋", 5], ["10F Boss", 10]]:
-		var destination: int = item[1]
-		_desk_button(q_row, item[0], func(): start_new_game.emit(_parse_seed(), destination))
-
-	var demo_row := HBoxContainer.new()
-	demo_row.add_theme_constant_override("separation", 6)
-	vb.add_child(demo_row)
-	_desk_button(demo_row, "09F 淹水层试玩", func(): start_new_game.emit(77620, 9)).tooltip_text = "固定种子 77620"
-	_desk_button(demo_row, "06F 装备室试玩", func(): start_new_game.emit(62307, 6)).tooltip_text = "固定种子 62307"
-	var space := Control.new()
-	space.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	vb.add_child(space)
-	_menu_text(vb, "夜班委托    /    固定种子试玩", 14, Color("#d6d7c8"))
-	var tasks := HBoxContainer.new()
-	tasks.add_theme_constant_override("separation", 8)
-	vb.add_child(tasks)
-	for entry in [["后勤层", "ARCHIVE", 77602], ["维护层", "MAINTENANCE", 77605], ["异空间实验室", "SURREAL", 77613]]:
-		var demo_seed: int = entry[2]
-		var theme_code: String = entry[1]
-		var text := "%s\n%s" % [entry[0], ShiftBoard.HEADINGS[theme_code]]
-		var jump := _desk_button(tasks, text, func(): start_new_game.emit(demo_seed, 3), ShiftConsole.TINTS[theme_code])
-		jump.name = "Shift_" + theme_code
-		jump.custom_minimum_size.y = 68
-		jump.accessibility_name = text
-		jump.text = ""
-		var caption := VBoxContainer.new()
-		caption.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-		caption.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		caption.alignment = BoxContainer.ALIGNMENT_CENTER
-		caption.add_theme_constant_override("separation", 4)
-		jump.add_child(caption)
-		var floor_name := _menu_text(caption, entry[0], 12, Color("#b0bcb5"))
-		var title := _menu_text(caption, ShiftBoard.HEADINGS[theme_code], 15, ShiftConsole.TINTS[theme_code])
-		for line in [floor_name, title]:
-			line.mouse_filter = Control.MOUSE_FILTER_IGNORE
-			line.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		jump.tooltip_text = "固定种子 %d · 靠近墙上终端按 E" % demo_seed
 
 
 func _build_inventory_panel() -> void:
@@ -492,6 +373,7 @@ func _build_pause_and_modals() -> void:
 	for spec in [["继续游戏", func(): emit_signal("resume_game")], ["保存当前进度", func(): emit_signal("save_requested")], ["返回主菜单", func(): emit_signal("return_to_title_requested")]]:
 		var b := Button.new()
 		b.text = spec[0]
+		if b.text=="保存当前进度": _save_button = b
 		b.pressed.connect(spec[1])
 		pvb.add_child(b)
 	var shake_row := HBoxContainer.new()
@@ -508,6 +390,12 @@ func _build_pause_and_modals() -> void:
 	_shake_option.tooltip_text = "只调整受击和动作反馈的镜头抖动；角色动作、声音及物理不变。"
 	_shake_option.item_selected.connect(func(level: int): camera_shake_changed.emit(level))
 	shake_row.add_child(_shake_option)
+	# F6 is reserved by some browsers. The same real-time option is also
+	# reachable by mouse without leaving or remaking the current floor.
+	_illustration_button = Button.new()
+	_illustration_button.name = "Illustration"
+	_illustration_button.pressed.connect(_toggle_paint)
+	pvb.add_child(_illustration_button)
 
 	# Death overlay
 	_death_panel = PanelContainer.new()
@@ -594,23 +482,19 @@ func _build_debug_overlay() -> void:
 	vb.add_child(_debug_map)
 
 
-func _parse_seed() -> int:
-	var txt := _seed_input.text.strip_edges()
-	if txt.is_valid_int():
-		return int(txt)
-	return abs(txt.hash())
-
-
 func show_title_menu() -> void:
 	_title_panel.visible = true
 	_pause_panel.visible = false
 	_inv_panel.visible = false
 	_hud_root.visible = false
-	_continue_btn.visible = GameState.has_save_file()
+	_title_panel.home()
+	get_viewport().disable_3d = true
+	_debug_panel.hide()
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 
 
 func hide_title_menu() -> void:
+	get_viewport().disable_3d = false
 	_title_panel.visible = false
 	_hud_root.visible = true
 
@@ -627,7 +511,26 @@ func set_camera_shake_level(level: int) -> void:
 		_shake_option.select(clampi(level, 0, _shake_option.item_count - 1))
 
 
+func confirm_save(saved: bool, record: int) -> void:
+	if not _save_button: return
+	var target := "试玩记录" if record == 4 else ("记录夹 %02d" % record)
+	_save_button.text = ("已保存 · " + target) if saved else "未能保存，请重试"
+
+
+func _toggle_paint() -> void:
+	if is_instance_valid(presentation_camera):
+		presentation_camera.set_illustrated(not presentation_camera.is_illustrated())
+		_refresh_paint_button()
+
+
+func _refresh_paint_button() -> void:
+	if is_instance_valid(_illustration_button) and is_instance_valid(presentation_camera):
+		_illustration_button.text = "画面风格    " + ("插画" if presentation_camera.is_illustrated() else "原画")
+
+
 func set_pause_visible(v: bool) -> void:
+	if v: _refresh_paint_button()
+	if _save_button: _save_button.text = "保存当前进度"
 	_pause_panel.visible = v
 	_hint_time = 4.0
 	_controls_hint.modulate.a = 1.0

@@ -59,6 +59,7 @@ func _ready() -> void:
 
 	_ui = GameUI.new()
 	_ui.name = "GameUI"
+	_ui.presentation_camera = _camera_rig
 	add_child(_ui)
 
 	# Wire signals
@@ -72,7 +73,7 @@ func _ready() -> void:
 	_ui.resume_game.connect(_toggle_pause)
 	_ui.camera_shake_changed.connect(_set_preferred_shake)
 	_load_presentation_preferences()
-	_ui.save_requested.connect(func(): GameState.save_game())
+	_ui.save_requested.connect(_save_from_pause)
 	_ui.return_to_title_requested.connect(_return_to_title)
 	_ui.boss_extract_chosen.connect(_on_boss_extract)
 	_ui.boss_continue_chosen.connect(_on_boss_continue)
@@ -84,10 +85,14 @@ func _ready() -> void:
 		_run_visual_showcase_capture()
 		return
 
-	# Load Street & Lobby backdrop behind title menu immediately!
-	_load_floor(0)
+	# The night desk uses its own render. Load 3D only when entering play.
 	_ui.show_title_menu()
 	_sync_pause_state()
+
+
+func _save_from_pause() -> void:
+	var saved := GameState.save_game()
+	_ui.confirm_save(saved, GameState.release_slot)
 
 
 func _on_start_new_game(seed_val: int, start_floor: int) -> void:
