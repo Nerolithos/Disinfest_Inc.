@@ -318,7 +318,8 @@ func _preview(index: int) -> void:
 	get_parent().start_new_game.emit(_parse_seed() if int(spec[2]) < 0 else int(spec[2]), int(spec[3]))
 
 func _sound() -> void:
-	_sheet("audio", "声音设置", "")
+	var credit := "BGM: Suno / Non-commercial demo" if OS.has_feature("web") and ResourceLoader.exists(Score.TRACK_PATH) else ""
+	_sheet("audio", "声音设置", credit)
 	var captions := ["主音量", "背景音乐", "环境与音效"]
 	for i in 3:
 		var idx := i

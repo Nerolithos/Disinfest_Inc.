@@ -1,0 +1,9 @@
+Disinfest Inc. Web preview — background music
+
+The background music (bgm1.mp3) was generated with Suno
+and is included in this personal, non-commercial game preview.
+No commercial-use or standalone redistribution permission is granted
+by this project. The existing original fallback is night_service.ogg.
+
+本网页试玩的背景音乐（bgm1.mp3）由 Suno 生成，仅用于个人非商业试玩。
+本项目不授予商业使用或独立再分发该曲目的许可。
