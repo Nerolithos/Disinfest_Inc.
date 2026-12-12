@@ -1,4 +1,4 @@
-# Disinfect Inc.
+# Disinfest Inc.
 
 **English** · [简体中文](README.zh-CN.md)　/　[Gameplay · 29 s, silent MP4](docs/media/night-shift.mp4)
 
@@ -6,7 +6,7 @@ The receptionist hands you a badge. Upstairs, someone has planted a meadow under
 
 ![An indoor meadow with seams in the projected sky](docs/media/greenhouse.png)
 
-**Disinfect Inc.** is a single-player survival horror game set in a procedurally generated office tower. Find the access card, open the fire doors and climb the stairs. Try to remember which filing cabinets were breathing.
+**Disinfest Inc.** is a single-player survival horror game set in a procedurally generated office tower. Find the access card, open the fire doors and climb the stairs. Try to remember which filing cabinets were breathing.
 
 ## On the night shift
 
@@ -21,7 +21,7 @@ The receptionist hands you a badge. Upstairs, someone has planted a meadow under
 | **Service kitchen** | **Submerged offices** |
 | ![Bread on the kitchen prep counter, first-person view](docs/media/kitchen.png) | ![Swimming towards an air pocket](docs/media/submerged.png) |
 
-*Stills from the macOS 0.8.1 preview, with the illustrated rendering pass enabled. The checkout starts at the development menu. The packaged title screen and illustration pass are separate. Earlier builds use the working title “Disinfest Inc.”*
+*Stills from the macOS 0.8.1 preview, with the illustrated rendering pass enabled. The checkout starts at the development menu. The packaged title screen and illustration pass are separate.*
 
 ## Play from source
 

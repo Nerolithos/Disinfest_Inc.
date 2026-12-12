@@ -17,3 +17,10 @@ Start → street → collect the badge at reception → solve the first office f
 Serve via localhost HTTP with the correct WASM MIME type. Test Chromium, Firefox and Safari with the console open. Record bytes transferred, time to input, floor transition time, frame pacing and any missing assets. No public hosting until distribution rights have been checked.
 
 [Godot 4.7: Exporting for the Web](https://docs.godotengine.org/en/4.7/tutorials/export/exporting_for_web.html)
+
+## Cloudflare deployment / Cloudflare 部署
+
+1. Export the single-thread Compatibility preset to a separate folder as `index.html`. Keep the generated JavaScript, WASM and PCK next to it. Do not upload the Godot project or its original art assets.
+2. Test the export via localhost, then deploy only that folder with [Pages Direct Upload](https://developers.cloudflare.com/pages/get-started/direct-upload/). In the dashboard, create a Direct Upload Pages project and upload the contents of `build/web`. For repeat uploads, use `npx wrangler pages deploy ./build/web --project-name <pages-project>` with your actual Pages project name.
+3. [Pages limits each asset to 25 MiB](https://developers.cloudflare.com/pages/platform/limits/#file-size). If necessary, trim the first-floor pack and re-export; if an individual WASM or PCK is still too big, serve it from private R2 behind an authenticated same-origin route during testing. A zip upload does not remove the per-file limit.
+4. A private GitHub repository does not make the Pages URL private. Use [Cloudflare Access](https://developers.cloudflare.com/pages/configuration/preview-deployments/) for invite-only tests; verify that unauthenticated visitors cannot load either the game page or its packs. Do not make a public build available until the avatar and audio distribution rights are cleared.

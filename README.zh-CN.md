@@ -1,4 +1,4 @@
-# Disinfect Inc.
+# Disinfest Inc.
 
 [English](README.md) · **简体中文**　/　[实机演示 · 29 秒，无声 MP4](docs/media/night-shift.mp4)
 
@@ -6,7 +6,7 @@
 
 ![温室里，草地尽头的天空露出了投影接缝](docs/media/greenhouse.png)
 
-**Disinfect Inc.** 是一款单人生存恐怖游戏。写字楼的每一层都由程序生成。找到门禁卡，推开防火门，沿楼梯继续往上走。顺便记一下，刚才是哪只文件柜在呼吸。
+**Disinfest Inc.** 是一款单人生存恐怖游戏。写字楼的每一层都由程序生成。找到门禁卡，推开防火门，沿楼梯继续往上走。顺便记一下，刚才是哪只文件柜在呼吸。
 
 ## 夜班须知
 
