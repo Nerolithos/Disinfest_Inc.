@@ -285,6 +285,7 @@ func _advance_to_floor(next_floor: int) -> void:
 		# Keep the climbed landing until the loading overlay has had a frame
 		# to paint. A deferred signal alone doesn't yield a rendered frame.
 		await get_tree().process_frame
+		await get_tree().physics_frame
 		await get_tree().process_frame
 	_player._charge.recover()
 	await _load_floor(next_floor, "", false, true, staged)
