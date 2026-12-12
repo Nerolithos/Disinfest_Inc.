@@ -77,7 +77,7 @@ func build_from_blueprint(bp: FloorBlueprint, player_ref: Node3D, from_stairs: b
 		add_child(submerged_field)
 		submerged_field.build(arrival_stair, stairwell, _exit_stair_plan.get("lane", []))
 	if staged: await get_tree().process_frame
-	_build_furniture()
+	await _build_furniture(staged)
 	if staged: await get_tree().process_frame
 	for room:Dictionary in bp.rooms:
 		if room.has("armoury"):
@@ -109,7 +109,7 @@ func build_from_blueprint(bp: FloorBlueprint, player_ref: Node3D, from_stairs: b
 	if staged: await get_tree().process_frame
 	nav_region.bake_navigation_mesh(false)
 	if staged: await get_tree().process_frame
-	_build_interactables_and_cctv()
+	await _build_interactables_and_cctv(staged)
 	_build_pickups()
 	if staged: await get_tree().process_frame
 	_build_enemies(player_ref)
@@ -588,7 +588,7 @@ func _on_locked_door_interact(inter: Interactable, actor: Node) -> void:
 		GameState.emit_signal("dialogue_requested", "安全门禁", "需要本层门禁卡 (B%02d) 才能解锁。请先搜寻本层办公区域。" % blueprint.floor_number, 4.0)
 
 
-func _build_furniture() -> void:
+func _build_furniture(staged: bool = false) -> void:
 	var prop_paths := {
 		"office_desk": "res://assets/models/polyhaven/office_desk/metal_office_desk_1k.gltf",
 		"lounge_chair": "res://assets/models/polyhaven/lounge_chair/modern_arm_chair_01_1k.gltf",
@@ -613,7 +613,11 @@ func _build_furniture() -> void:
 		else:
 			ordered.append(f)
 	ordered.append_array(raised)
+	var batch_started := Time.get_ticks_usec()
 	for f in ordered:
+		if staged and Time.get_ticks_usec() - batch_started >= 5000:
+			await get_tree().process_frame
+			batch_started = Time.get_ticks_usec()
 		var kind: String = str(f["kind"])
 		var pos: Vector3 = f["pos"]
 		var rot_y: float = float(f["rot_y"])
@@ -859,10 +863,14 @@ func _loot_support(at: Vector3, room_id: int) -> Dictionary:
 	return {"pos":at,"kind":"floor"}
 
 
-func _build_interactables_and_cctv() -> void:
+func _build_interactables_and_cctv(staged: bool = false) -> void:
 	# Security CCTV Cameras for Building Awareness
+	var batch_started := Time.get_ticks_usec()
 	var cctv_scene := _get_cached_scene("res://assets/models/props/cctv_camera.glb")
 	for cinfo in blueprint.cctv_nodes:
+		if staged and Time.get_ticks_usec() - batch_started >= 5000:
+			await get_tree().process_frame
+			batch_started = Time.get_ticks_usec()
 		var pivot := Node3D.new()
 		pivot.position = cinfo["pos"]
 		add_child(pivot)
@@ -879,6 +887,9 @@ func _build_interactables_and_cctv() -> void:
 
 
 	for item in blueprint.interactables:
+		if staged and Time.get_ticks_usec() - batch_started >= 5000:
+			await get_tree().process_frame
+			batch_started = Time.get_ticks_usec()
 		var kind := str(item["kind"])
 		if kind == "exit_stairwell":
 			continue # Replaced by the physical fire door and landing trigger.

@@ -45,7 +45,8 @@ func _run() -> void:
 	ck(score.get_child_count() == 1,
 		"only one player decodes music")
 	ck(music.bus == &"Music" and AudioServer.get_bus_index(&"Music") >= 0
-		and audio.get("_ambient_player").bus == &"Master", "music uses own bus and keeps ambient routing")
+		and AudioServer.get_bus_index(&"SFX") >= 0
+		and audio.get("_ambient_player").bus == &"SFX", "music and ambience use separate volume buses")
 	var pos := music.get_playback_position()
 	app.call("_on_start_new_game", 771199, 5)
 	await tick(24)
