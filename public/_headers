@@ -1,2 +1,4 @@
 /
   X-Robots-Tag: noindex, nofollow
+/build.json
+  Cache-Control: no-store

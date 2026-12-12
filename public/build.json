@@ -1,0 +1,17 @@
+{
+  "release": "0.8.1-web-r2",
+  "source": "8d4d8e0f1f532cabede6b1c783d84b61e21f9504",
+  "maxFloor": 10,
+  "target": "1280x720",
+  "audio": "night_service.ogg",
+  "files": {
+    "/index.pck": {
+      "bytes": 134983864,
+      "sha256": "4ee670c08a0fc7ed304082015f8d77c3c9211decbc75a7ed07fd61a8eb6d615d"
+    },
+    "/index.wasm": {
+      "bytes": 39514754,
+      "sha256": "fc74679e3b97f76878947fcd4fbe1268cbfa6188182a2e33bbc3f5dc9bfa57d0"
+    }
+  }
+}
