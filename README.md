@@ -4,7 +4,9 @@
 
 The receptionist hands you a badge. Upstairs, someone has planted a meadow under fluorescent lights. Every few seconds, the sky loses signal.
 
-![An indoor meadow with seams in the projected sky](docs/media/greenhouse.png)
+![A night-shift tour through the archives, offices and indoor greenhouse](docs/media/night-tour.gif)
+
+*Gameplay clips and in-engine stills. [Greenhouse still](docs/media/greenhouse.png).*
 
 **Disinfest Inc.** is a single-player survival horror game set in a procedurally generated office tower. Find the access card, open the fire doors and climb the stairs. Try to remember which filing cabinets were breathing.
 
