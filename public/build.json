@@ -1,13 +1,14 @@
 {
-  "release": "0.8.1-web-r2",
-  "source": "8d4d8e0f1f532cabede6b1c783d84b61e21f9504",
+  "release": "0.8.1-web-r3",
+  "source": "90de472cb2a29148c5d203029ccf5c1a2c01647d",
   "maxFloor": 10,
   "target": "1280x720",
-  "audio": "night_service.ogg",
+  "audio": "bgm1.mp3",
+  "audio_origin": "Suno \u2014 non-commercial game preview",
   "files": {
     "/index.pck": {
-      "bytes": 134983864,
-      "sha256": "4ee670c08a0fc7ed304082015f8d77c3c9211decbc75a7ed07fd61a8eb6d615d"
+      "bytes": 138459740,
+      "sha256": "342044e44ea7a3f230253d4cde53b9d52b2304665a7468a112b3c875b8d6d05a"
     },
     "/index.wasm": {
       "bytes": 39514754,
