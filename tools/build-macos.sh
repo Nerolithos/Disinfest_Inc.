@@ -16,7 +16,9 @@ engine="$("$godot" --version)"
 template="${GODOT_MACOS_TEMPLATE:-$HOME/Library/Application Support/Godot/export_templates/${engine%%.official.*}/macos.zip}"
 [[ -f "$template" ]] || { echo "Install the matching export templates, or set GODOT_MACOS_TEMPLATE." >&2; exit 2; }
 template="$(cd "$(dirname "$template")" && pwd -P)/$(basename "$template")"
-scratch="$(mktemp -d "${TMPDIR:-/tmp}/disinfest-native.XXXXXX")"
+temp_root="${TMPDIR:-/tmp}"
+scratch="$(mktemp -d "${temp_root%/}/disinfest-native.XXXXXX")"
+scratch="$(cd "$scratch" && pwd -P)"
 trap 'code=$?; if [[ $code == 0 ]]; then rm -rf "$scratch"; else echo "Build logs: $scratch" >&2; fi' EXIT
 src="$scratch/source"
 isolated_home="$scratch/home"
@@ -35,7 +37,7 @@ execname="$(plutil -extract CFBundleExecutable raw "$app/Contents/Info.plist")"
 version="$(plutil -extract CFBundleShortVersionString raw "$app/Contents/Info.plist")"
 executable="$app/Contents/MacOS/$execname"
 test -x "$executable"
-lipo -verify_arch arm64 x86_64 "$executable"
+lipo "$executable" -verify_arch arm64 x86_64
 credits="$app/Contents/Resources/Credits"
 mkdir -p "$credits"
 for pair in ASSET_CREDITS.md AVATAR_MOTION.md docs/DOOR_AUDIO_CREDITS.md docs/ENEMY_AUDIO_CREDITS.md docs/PLAYER_AUDIO_CREDITS.md docs/build-licenses/Godot-LICENSE.txt docs/build-licenses/Godot-COPYRIGHT.txt; do
@@ -53,5 +55,7 @@ cmp "$executable" "$scratch/unzip/Disinfest Inc.app/Contents/MacOS/$execname"
 (cd "$scratch/ship"; shasum -a 256 "$zip" > SHA256SUMS)
 mkdir -p "$(dirname "$output")"
 mkdir "$output"
-ditto "$scratch/ship" "$output"
+# Keep the signed app in the archive until it is unpacked outside cloud-synced folders.
+cp "$scratch/ship/$zip" "$scratch/ship/SHA256SUMS" "$output/"
+(cd "$output"; shasum -a 256 -c SHA256SUMS)
 printf '%s\n' "$output/$zip"
