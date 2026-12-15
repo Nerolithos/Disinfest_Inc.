@@ -23,7 +23,7 @@ The receptionist hands you a badge. Upstairs, someone has planted a meadow under
 | **Service kitchen** | **Submerged offices** |
 | ![Bread on the kitchen prep counter, first-person view](docs/media/kitchen.png) | ![Swimming towards an air pocket](docs/media/submerged.png) |
 
-*Stills from the macOS 0.8.1 preview, with the illustrated rendering pass enabled. The checkout starts at the development menu. The packaged title screen and illustration pass are separate.*
+*Stills from the macOS 0.8.1 preview, with the illustrated rendering pass enabled. The checkout starts at the development menu. The macOS export includes its own title screen and the illustrated render mode. See [macOS builds](docs/macos-build.md).*
 
 ## Play from source
 
@@ -42,6 +42,7 @@ godot --path .
 | E · F · I | Interact, toggle flashlight, open inventory |
 | Space | Wave at rest, slide in motion, vault near low furniture |
 | Space / C underwater | Surface / dive |
+| F6 | Switch illustrated rendering on or off |
 | V | Cycle first-person, chase and overhead views |
 | H · Z · R · Enter at a puzzle | Hint, undo, reset, check |
 

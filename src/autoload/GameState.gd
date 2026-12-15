@@ -11,6 +11,7 @@ signal message_logged(text: String)
 
 const GENERATOR_VERSION := "1.0.0"
 const SAVE_PATH := "user://save_building_never_ends.json"
+var release_slot: int = 1
 
 # Run metadata
 var global_seed: int = 20261210
@@ -399,28 +400,73 @@ func from_save_dict(data: Dictionary) -> bool:
 	return true
 
 
-func save_game(path: String = SAVE_PATH) -> bool:
-	var f := FileAccess.open(path, FileAccess.WRITE)
-	if f == null:
-		return false
-	f.store_string(JSON.stringify(to_save_dict(), "\t"))
+func slot_path(id: int) -> String:
+	# Keep the source checkout’s single-save workflow separate from packaged slots.
+	if not OS.has_feature("nightdesk") and id == 1:
+		return SAVE_PATH
+	return "user://shift_%02d.json" % clampi(id, 1, 4)
+
+
+func release_summary(id: int) -> Dictionary:
+	var path := slot_path(id)
+	if not FileAccess.file_exists(path): return {}
+	var file := FileAccess.open(path, FileAccess.READ)
+	if not file: return {}
+	var raw: Variant = JSON.parse_string(file.get_as_text())
+	if not raw is Dictionary: return {}
+	if not raw.get("current_floor") is float and not raw.get("current_floor") is int: return {}
+	if not raw.get("global_seed") is float and not raw.get("global_seed") is int: return {}
+	if int(raw.current_floor) < 0 or int(raw.current_floor) > 999999: return {}
+	if not raw.get("inventory") is Array: return {}
+	for field in ["floor_keys","bosses_defeated","cleared_floors","resolved_vignettes"]:
+		if raw.has(field) and not raw[field] is Array: return {}
+	for key in ["hp","stamina","composure","active_camera_mode","saved_us","highest_floor_reached","equipped_slot"]:
+		if raw.has(key) and not raw[key] is float and not raw[key] is int: return {}
+	if int(raw.get("active_camera_mode", 1)) not in [0,1,2]: return {}
+	for item in raw.inventory:
+		if not item is Dictionary: return {}
+		if not item.get("id") is String or not item.get("name") is String or not item.get("category") is String: return {}
+		if not item.get("count") is float and not item.get("count") is int: return {}
+	return raw
+
+
+func latest_release_slot() -> int:
+	var slot := 0
+	var last := -1
+	for id in range(1,4):
+		var record := release_summary(id)
+		if record.is_empty(): continue
+		var stamp := int(record.get("saved_us",0))
+		if stamp > last:
+			last = stamp
+			slot = id
+	return slot
+
+
+func save_game(path: String = "") -> bool:
+	if path.is_empty(): path = slot_path(release_slot)
+	var f := FileAccess.open(path + ".part", FileAccess.WRITE)
+	if f == null: return false
+	var record := to_save_dict()
+	record["saved_us"] = int(Time.get_unix_time_from_system() * 1000000.0)
+	f.store_string(JSON.stringify(record, "\t"))
+	f.flush()
+	var status := f.get_error()
 	f.close()
+	if status != OK: return false
+	if DirAccess.rename_absolute(ProjectSettings.globalize_path(path+".part"), ProjectSettings.globalize_path(path)) != OK: return false
 	emit_signal("message_logged", "进度已保存 (Floor %d | Seed %d)" % [current_floor, global_seed])
 	return true
 
 
-func load_game(path: String = SAVE_PATH) -> bool:
-	if not FileAccess.file_exists(path):
-		return false
-	var f := FileAccess.open(path, FileAccess.READ)
-	if f == null:
-		return false
-	var parsed = JSON.parse_string(f.get_as_text())
-	f.close()
-	if parsed is Dictionary:
-		return from_save_dict(parsed)
-	return false
+func load_game(path: String = "") -> bool:
+	if path.is_empty(): path = slot_path(release_slot)
+	if not FileAccess.file_exists(path): return false
+	var file := FileAccess.open(path,FileAccess.READ)
+	if not file: return false
+	var parsed: Variant = JSON.parse_string(file.get_as_text())
+	return from_save_dict(parsed) if parsed is Dictionary else false
 
 
-func has_save_file(path: String = SAVE_PATH) -> bool:
-	return FileAccess.file_exists(path)
+func has_save_file(path: String = "") -> bool:
+	return FileAccess.file_exists(slot_path(release_slot) if path.is_empty() else path)

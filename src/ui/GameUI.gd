@@ -57,6 +57,9 @@ const ShiftConsole := preload("res://src/ui/NightShiftConsole.gd")
 const Notebook := preload("res://src/ui/FieldNotebook.gd")
 var _inv_panel: Notebook
 
+var presentation_camera: CameraRig
+var _illustration_button: Button
+var _save_button: Button
 var _pause_panel: PanelContainer
 var _shake_option: OptionButton
 var _controls_hint: Label
@@ -374,6 +377,10 @@ func _desk_button(parent: Control, text: String, handler: Callable, accent := Co
 
 
 func _build_title_menu() -> void:
+	if OS.has_feature("nightdesk"):
+		_title_panel = preload("res://release/ReleaseDesk.gd").new()
+		add_child(_title_panel)
+		return
 	_title_panel = Control.new()
 	_title_panel.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(_title_panel)
@@ -492,6 +499,7 @@ func _build_pause_and_modals() -> void:
 	for spec in [["继续游戏", func(): emit_signal("resume_game")], ["保存当前进度", func(): emit_signal("save_requested")], ["返回主菜单", func(): emit_signal("return_to_title_requested")]]:
 		var b := Button.new()
 		b.text = spec[0]
+		if b.text == "保存当前进度": _save_button = b
 		b.pressed.connect(spec[1])
 		pvb.add_child(b)
 	var shake_row := HBoxContainer.new()
@@ -508,6 +516,11 @@ func _build_pause_and_modals() -> void:
 	_shake_option.tooltip_text = "只调整受击和动作反馈的镜头抖动；角色动作、声音及物理不变。"
 	_shake_option.item_selected.connect(func(level: int): camera_shake_changed.emit(level))
 	shake_row.add_child(_shake_option)
+
+	_illustration_button = Button.new()
+	_illustration_button.name = "Illustration"
+	_illustration_button.pressed.connect(_toggle_paint)
+	pvb.add_child(_illustration_button)
 
 	# Death overlay
 	_death_panel = PanelContainer.new()
@@ -604,11 +617,17 @@ func show_title_menu() -> void:
 	_pause_panel.visible = false
 	_inv_panel.visible = false
 	_hud_root.visible = false
-	_continue_btn.visible = GameState.has_save_file()
+	if OS.has_feature("nightdesk"):
+		_title_panel.home()
+		get_viewport().disable_3d = true
+		_debug_panel.hide()
+	else:
+		_continue_btn.visible = GameState.has_save_file()
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 
 
 func hide_title_menu() -> void:
+	get_viewport().disable_3d = false
 	_title_panel.visible = false
 	_hud_root.visible = true
 
@@ -625,7 +644,26 @@ func set_camera_shake_level(level: int) -> void:
 		_shake_option.select(clampi(level, 0, _shake_option.item_count - 1))
 
 
+func confirm_save(saved: bool, record: int) -> void:
+	if not _save_button: return
+	var target := "试玩记录" if record == 4 else ("记录夹 %02d" % record)
+	_save_button.text = ("已保存 · " + target) if saved else "未能保存，请重试"
+
+
+func _toggle_paint() -> void:
+	if is_instance_valid(presentation_camera):
+		presentation_camera.set_illustrated(not presentation_camera.is_illustrated())
+		_refresh_paint_button()
+
+
+func _refresh_paint_button() -> void:
+	if is_instance_valid(_illustration_button) and is_instance_valid(presentation_camera):
+		_illustration_button.text = "画面风格    " + ("插画" if presentation_camera.is_illustrated() else "原画")
+
+
 func set_pause_visible(v: bool) -> void:
+	if v: _refresh_paint_button()
+	if _save_button: _save_button.text = "保存当前进度"
 	_pause_panel.visible = v
 	_hint_time = 4.0
 	_controls_hint.modulate.a = 1.0

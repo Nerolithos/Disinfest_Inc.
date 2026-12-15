@@ -18,7 +18,7 @@ tests=(
   functional_furnishing_test greenhouse_broadcast_test verify_scale_profile
   lighting_rig_test check_avatar_inertia check_avatar_gear check_avatar_locomotion check_avatar_expression check_avatar_idle_flourish
   check_sprint_gear check_ground_actions rifle_scope_camera_test rifle_pickup_combat_test shotgun_presentation_test check_lantern_orbit
-  awareness_broadcast_test dream_encounters_test player_audio_test enemy_audio_test enemy_impact_test door_foley_test creature_detail_test furniture_action_test seat_fit_test cup_grip_test seated_skirt_fit_test stair_visibility_test physical_stairway_test submerged_floor_test check_swim_form
+  awareness_broadcast_test dream_encounters_test player_audio_test enemy_audio_test enemy_impact_test door_foley_test creature_detail_test enemy_art_review furniture_action_test seat_fit_test cup_grip_test seated_skirt_fit_test stair_visibility_test physical_stairway_test submerged_floor_test check_swim_form
   reception_handoff_test check_avatar_greeting
   street_perimeter_test office_atmosphere_test
   check_tool_handedness check_prop_carriage check_long_prop_carry water_render_test field_charge_test timed_grenade_test crowbar_variety_test check_katana_and_space placement_surfaces_test armoury_loadout_test
@@ -78,6 +78,7 @@ for test in "${tests[@]}"; do
     furniture_action_test) sentinel='^FURNITURE_ACTION [0-9]+/[0-9]+;' ;;
     stair_visibility_test) sentinel='^STAIR VISIBILITY [0-9]+/[0-9]+;' ;;
     enemy_audio_test) sentinel='^ENEMY_AUDIO [0-9]+/[0-9]+  headless$' ;;
+    enemy_art_review) sentinel='^ENEMY ART REVIEW [0-9]+/[0-9]+ / [0-9]+ triangles$' ;;
     creature_detail_test) sentinel='^CREATURE_DETAIL [0-9]+/[0-9]+$' ;;
     office_score_test) sentinel='^OFFICE SCORE [0-9]+/[0-9]+$' ;;
     early_water_schedule_test) sentinel='^EARLY WATER SCHEDULE [0-9]+/[0-9]+$' ;;

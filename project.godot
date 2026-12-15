@@ -11,6 +11,16 @@ config_version=5
 [application]
 
 config/name="THE BUILDING NEVER ENDS"
+config/name.nightdesk="Disinfest Inc"
+config/version="0.8.2"
+config/use_custom_user_dir.nightdesk=true
+config/custom_user_dir_name.nightdesk="Disinfest Inc/Release"
+config/icon.nightdesk="res://release/Mark.svg"
+boot_splash/show_image.nightdesk=true
+boot_splash/image.nightdesk="res://release/NightDesk.png"
+boot_splash/fullsize.nightdesk=true
+boot_splash/use_filter.nightdesk=true
+boot_splash/bg_color.nightdesk=Color(0.047, 0.08, 0.071, 1)
 config/description="Original 3D procedural infinite-building survival horror roguelite with Japanese cel-shaded aesthetics."
 run/main_scene="res://scenes/Main.tscn"
 config/features=PackedStringArray("4.7", "Forward Plus")
@@ -116,6 +126,7 @@ pause_menu={
 }
 
 [rendering]
+textures/vram_compression/import_etc2_astc=true
 
 anti_aliasing/quality/msaa_3d=2
 anti_aliasing/quality/screen_space_aa=1
