@@ -25,10 +25,21 @@ func run() -> void:
 	app._toggle_pause()
 	var notice: Label = app._ui._controls_hint
 	var selector: OptionButton = app._ui._shake_option
-	var rig: Node3D = app._camera_rig
+	var rig: CameraRig = app._camera_rig
 	var cam: Camera3D = rig.get_camera()
 	check(paused and selector.is_visible_in_tree() and selector.item_count == 3, "pause menu exposes three strengths")
 	check(notice.text.contains("滑铲") and not notice.text.contains("下潜"), "land controls are readable at entry")
+	if DisplayServer.get_name() != "headless":
+		var switch: Button = app._ui._illustration_button
+		var start := rig.is_illustrated()
+		check(switch.is_visible_in_tree() and switch.text.contains("画面风格"), "pause exposes the render toggle")
+		check(cam.has_node("NightIllustration"), "3D pass is attached to the gameplay camera, not the HUD")
+		switch.pressed.emit()
+		check(rig.is_illustrated() != start and paused, "changing the render pass keeps the world paused")
+		var ink_cfg := ConfigFile.new()
+		check(ink_cfg.load("user://illustration.cfg") == OK and ink_cfg.get_value("night", "illustrated") == (not start), "remember the render mode separately from camera shake")
+		switch.pressed.emit()
+		check(rig.is_illustrated() == start and selector.is_visible_in_tree(), "reversible style switch")
 	selector.select(2)
 	selector.item_selected.emit(2)
 	check(float(rig.shake_strength) == 0.0, "off reaches native camera through real signal")
@@ -38,6 +49,16 @@ func run() -> void:
 	app._load_presentation_preferences()
 	check(selector.selected == 2 and float(rig.shake_strength) == 0.0, "load restores both setting widget and actual camera")
 	app._toggle_pause()
+	if DisplayServer.get_name() != "headless":
+		var start := rig.is_illustrated()
+		for pass_no in 2:
+			for down in [true, false]:
+				var key := InputEventKey.new()
+				key.keycode = KEY_F6
+				key.physical_keycode = KEY_F6
+				key.pressed = down
+				root.push_input(key, true)
+			check(rig.is_illustrated() == (start if pass_no == 1 else not start), "F6 changes the same camera pass")
 	rig.add_shake(0.85)
 	rig.update_camera(1.0/60.0, 0.0, false)
 	check(is_zero_approx(cam.h_offset) and is_zero_approx(cam.v_offset), "off eliminates lateral shake")
