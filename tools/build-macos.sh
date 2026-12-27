@@ -25,9 +25,12 @@ isolated_home="$scratch/home"
 mkdir -p "$src" "$isolated_home/Library/Application Support/Godot/export_templates/${engine%%.official.*}" "$scratch/ship"
 ln -s "$template" "$isolated_home/Library/Application Support/Godot/export_templates/${engine%%.official.*}/macos.zip"
 git -C "$repo" archive "$sha" assets scenes shaders src release project.godot export_presets.cfg | tar -x -C "$src"
-if [[ ${DISINFEST_LOCAL_BGM:-} != "" ]]; then
-    [[ -f "$DISINFEST_LOCAL_BGM" ]] || { echo "DISINFEST_LOCAL_BGM must name the local MP3." >&2; exit 2; }
-    cp "$DISINFEST_LOCAL_BGM" "$src/assets/audio/music/bgm1.mp3"
+# Private desktop installs must never silently fall back to the older score.
+music="${DISINFEST_LOCAL_BGM:-$repo/assets/audio/music/bgm1.mp3}"
+if [[ ${DISINFEST_TRACKED_MUSIC_ONLY:-0} != 1 ]]; then
+    [[ -s "$music" ]] || { echo "Missing bgm1.mp3. Set DISINFEST_LOCAL_BGM for local builds, or explicitly choose DISINFEST_TRACKED_MUSIC_ONLY=1 for distribution." >&2; exit 2; }
+    cp "$music" "$src/assets/audio/music/bgm1.mp3"
+    echo "Private soundtrack included. Keep this archive local."
 fi
 app="$scratch/ship/Disinfest Inc.app"
 HOME="$isolated_home" "$godot" --headless --path "$src" --editor --import --quit > "$scratch/import.log" 2>&1
@@ -37,6 +40,9 @@ execname="$(plutil -extract CFBundleExecutable raw "$app/Contents/Info.plist")"
 version="$(plutil -extract CFBundleShortVersionString raw "$app/Contents/Info.plist")"
 executable="$app/Contents/MacOS/$execname"
 test -x "$executable"
+if [[ ${DISINFEST_TRACKED_MUSIC_ONLY:-0} != 1 ]]; then
+    grep -Fq "bgm1.mp3-" "$scratch/export.log" || { echo "Missing imported bgm1 in export" >&2; exit 3; }
+fi
 lipo "$executable" -verify_arch arm64 x86_64
 credits="$app/Contents/Resources/Credits"
 mkdir -p "$credits"
