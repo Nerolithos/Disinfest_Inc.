@@ -1,22 +1,10 @@
 extends SceneTree
-## Forces every original PA wording through the production _process branch.
-## No base scene, input simulation, or access to the player's save slot.
+## Integration assertions through the same dialogue signal monitors used by the HUD.
+## No MainGame or save-slot access.
+var pa: Script
 const INVESTIGATOR := "K. Lin %s"
 const BADGE := "INV-%02d"
-const CASES := [
-	[25.0, 28.0, [
-		"大楼广播：请各位员工保持办公区域安静。",
-		"大楼广播：检测到未登记的走廊活动，安保系统已记录。",
-	]],
-	[50.0, 20.0, [
-		"大楼广播：员工 K. Lin %s (INV-%02d)，请立即返回您的工位。",
-		"大楼广播：提醒 K. Lin %s — 您偏离了核准的通勤路径。",
-	]],
-	[80.0, 15.0, [
-		"大楼广播：审计程序已启动。K. Lin %s，您无须再使用楼梯。",
-		"大楼广播：本层门禁已重新索引。K. Lin %s，请留在摄像头视野内。",
-	]],
-]
+
 var received: Array[String] = []
 var checks := 0
 var failures := 0
@@ -32,53 +20,91 @@ func _verify(condition: bool, label: String) -> void:
 
 func _run() -> void:
 	var state := root.get_node("GameState")
-	# Suppress only the audio cue for this headless signal/text test.
 	var audio := root.get_node("AudioManager")
+	# Stop the soundtrack before a tightly timed headless exit.
+	var music := audio.get_node("OfficeScore/UnifiedBGM") as AudioStreamPlayer
+	music.stop()
+	music.stream = null
 	audio._sfx_cache["res://assets/audio/sfx/intercom_chime.wav"] = null
-	var awareness = load("res://src/awareness/BuildingAwareness.gd").new()
+	pa = load("res://src/awareness/BuildingAwareness.gd")
+	var awareness = pa.new()
 	var player := Node3D.new()
 	root.add_child(player)
 	root.add_child(awareness)
+	awareness.set_process(false)
 	var cameras: Array[Node3D] = []
 	var lights: Array[Light3D] = []
-	awareness.register_floor_hooks(cameras, lights, player)
-	awareness.set_process(false)
 	state.investigator_name = INVESTIGATOR
 	state.badge_id = BADGE
 	state.dialogue_requested.connect(_record)
 
-	var selection_seeds: Dictionary = {}
-	for seed_value in range(1, 100):
-		seed(seed_value)
-		selection_seeds[randi() % 2] = seed_value
-		if selection_seeds.size() == 2:
-			break
-	_verify(selection_seeds.size() == 2, "both random variants have a deterministic seed")
-	for sample: Array in CASES:
-		var expected: Array = sample[2]
-		state.building_awareness = sample[0]
-		for index in expected.size():
-			received.clear()
-			awareness._broadcast_cooldown = 0.0
-			seed(selection_seeds[index])
-			awareness._process(0.0)
-			_verify(received.size() == 1 and received[0] == expected[index],
-				"tier %d, variant %d emits exact text" % [state.get_awareness_tier(), index])
-			_verify(is_equal_approx(awareness._broadcast_cooldown, sample[1]),
-				"tier %d retains its cooldown" % state.get_awareness_tier())
-			awareness._process(0.1)
-			_verify(received.size() == 1, "cooldown prevents a repeat")
+	awareness.register_floor_hooks(cameras, lights, player, "OFFICE")
+	awareness._tick_pa(33.9, 0)
+	_verify(received.is_empty(), "quiet floor opens with 34 seconds of silence")
+	state.emit_signal("dialogue_requested", "主线终端", "立即去安全房间。", 7.0)
+	awareness._tick_pa(11.9, 0)
+	_verify(received.is_empty(), "story dialogue and the following gap have priority")
+	awareness._tick_pa(0.2, 0)
+	_verify(received.size() == 1 and received[0] in pa.FLOOR_LINES.OFFICE, "quiet cue is office-specific after story")
+	awareness._tick_pa(110.0, 0)
+	_verify(received.size() == 1, "quiet state does not repeatedly interrupt")
 
-	state.building_awareness = 0.0
-	awareness._broadcast_cooldown = 0.0
+	# Fresh visit of the same theme can select another line, not the already-heard one.
+	awareness.register_floor_hooks(cameras, lights, player, "OFFICE")
+	awareness._tick_pa(34.0, 0)
+	_verify(received.size() == 2 and received[1] in pa.FLOOR_LINES.OFFICE and received[0] != received[1],
+		"no cross-floor repeated line")
+	for theme in ["COMMERCIAL", "SAFE_FLOOR", "POOL", "SUBMERGED", "RESEARCH", "INTERROGATION"]:
+		received.clear()
+		awareness.register_floor_hooks(cameras, lights, player, theme)
+		awareness._tick_pa(35.0, 0)
+		_verify(received.size() == 1 and received[0] in pa.FLOOR_LINES[theme], "theme has its own voice: " + theme)
+
 	received.clear()
-	awareness._process(0.0)
-	_verify(received.is_empty(), "quiet tier remains silent")
+	state.building_awareness = 55.0
+	awareness.register_floor_hooks(cameras, lights, player, "COMMERCIAL")
+	awareness._process(12.1)
+	_verify(received.size() == 1 and not (received[0] in pa.FLOOR_LINES.COMMERCIAL), "elevated awareness prioritizes tension")
+	awareness._process(8.0)
+	_verify(received.size() == 1, "cooldown keeps immediate surroundings quiet")
+	for i in range(4):
+		awareness._process(31.0)
+	_verify(received.size() == 4, "bounded broadcast budget per visit")
+	var unique := {}
+	for line in received:
+		unique[line] = true
+	_verify(unique.size() == received.size(), "no repeated lines within a visit")
+	_verify(received.any(func(line: String) -> bool: return INVESTIGATOR in line and BADGE in line),
+		"percent literals in the player's identity survive interpolation")
+	awareness.register_floor_hooks(cameras, lights, player, "OFFICE")
+	received.clear()
+	awareness._tick_pa(45.0, 2)
+	_verify(received.is_empty(), "exhausted tier stays quiet rather than recycling")
+
+	awareness.register_floor_hooks(cameras, lights, player, "BOSS_FLOOR")
+	awareness._tick_pa(80.0, 3)
+	_verify(received.is_empty(), "ambient PA never competes with boss alerts")
+	awareness.register_floor_hooks(cameras, lights, null)
+	awareness._process(80.0)
+	_verify(received.is_empty(), "unregistered lobby stays quiet")
+	awareness.register_floor_hooks(cameras, lights, player, "UNKNOWN")
+	state.hp = 0
+	awareness._tick_pa(80.0, 3)
+	_verify(received.is_empty(), "no broadcast after player defeat")
+	state.hp = state.max_hp
+	state.global_seed += 1
+	awareness.register_floor_hooks(cameras, lights, player, "OFFICE")
+	awareness._tick_pa(34.0, 0)
+	_verify(received.size() == 1 and awareness._heard_this_run.size() == 1, "new run clears the session dedupe")
+
 	awareness.free()
 	player.free()
+	state.dialogue_requested.disconnect(_record)
+	pa = null
+	await process_frame
 	print("PA BROADCAST: %d/%d passed" % [checks - failures, checks])
 	quit(1 if failures else 0)
 
-func _record(speaker: String, text: String, duration: float) -> void:
-	if speaker == "大楼广播系统" and is_equal_approx(duration, 5.2):
-		received.append(text)
+func _record(speaker: String, line: String, _duration: float) -> void:
+	if speaker == pa.SPEAKER:
+		received.append(line)

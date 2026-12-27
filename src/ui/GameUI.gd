@@ -244,7 +244,7 @@ func _build_hud() -> void:
 	_active_slot.border_color = Color("#dbc28d")
 	_active_slot.border_width_bottom = 2
 	hb_panel.add_child(hbox)
-	for i in range(8):
+	for i in range(9):
 		var lb := Label.new()
 		lb.custom_minimum_size = Vector2(90, 32)
 		lb.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -698,18 +698,22 @@ func _refresh_hotbar_and_inventory() -> void:
 	names.append("[7] C4 ×%d  [B]" % GameState.get_item_count("c4"))
 	var grenade_visible := GameState.hotbar_ids.has("grenade")
 	names.append("[8] 手榴弹 ×%d" % GameState.get_item_count("grenade"))
-	var half_width := 255.0 + (57.0 if grenade_visible else 0.0) + (55.0 if not heavy.is_empty() else 0.0) + (61.0 if charge_visible else 0.0)
+	var laser_visible:=GameState.hotbar_ids.has("night_laser")
+	names.append("[9] 星弧 ∞")
+	var half_width := 255.0 + (57.0 if grenade_visible else 0.0) + (55.0 if not heavy.is_empty() else 0.0) + (61.0 if charge_visible else 0.0) + (52.0 if laser_visible else 0.0)
 	_hotbar_panel.offset_left = -half_width
 	_hotbar_panel.offset_right = half_width
 	for i in range(_hotbar_labels.size()):
-		_hotbar_labels[i].visible = i < 5 or (not heavy.is_empty() if i == 5 else (charge_visible if i == 6 else grenade_visible))
+		_hotbar_labels[i].visible = i < 5 or (not heavy.is_empty() if i == 5 else (charge_visible if i == 6 else (grenade_visible if i == 7 else laser_visible)))
 		_hotbar_labels[i].text = names[i]
-		var active_index := i if i < 5 else GameState.hotbar_ids.find(heavy if i == 5 else ("c4" if i == 6 else "grenade"))
+		var active_index := i if i < 5 else GameState.hotbar_ids.find(heavy if i == 5 else ("c4" if i == 6 else ("grenade" if i == 7 else "night_laser")))
 		var sel := active_index == GameState.equipped_slot
 		_hotbar_labels[i].add_theme_stylebox_override("normal", _active_slot if sel else _empty_slot)
 		_hotbar_labels[i].add_theme_color_override("font_color", Color(0.96, 0.88, 0.62) if sel else Color(0.74, 0.74, 0.72))
 
 	var lines: Array[String] = []
+	if GameState.get_item_count("ration")>0:
+		lines.append("按 [0] 食用口粮，恢复生命与镇定")
 	lines.append("门禁工牌: %s" % ("已领取" if GameState.has_employee_badge else "未领取"))
 	lines.append("本层门禁卡: %s" % (", ".join(GameState.floor_keys) if not GameState.floor_keys.is_empty() else "无"))
 	lines.append("9mm 弹药: %d 装填 / %d 备弹" % [GameState.ammo_in_mag, GameState.ammo_reserve])

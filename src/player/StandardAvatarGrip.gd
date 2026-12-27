@@ -12,6 +12,8 @@ const TORCH_TAIL := Vector3(0.0, 0.0, -0.060)
 const TORCH_GRIP := Vector3(0.0, 0.0, 0.021)
 ## Center of ScopedRifleProp's visual rear pad, not a gameplay aim origin.
 const RIFLE_REAR_PAD := Vector3(0.0, 0.033, -0.375)
+const LONG_RIGHT_PALM_CENTER := Vector3(-0.057, -0.016, -0.004)
+const LONG_HANDLE_CONTACT := Vector3(0.0, -0.024, 0.0)
 
 static func is_long_prop(item: String) -> bool:
 	return item in ["scoped_rifle", "shotgun"]
@@ -33,7 +35,7 @@ static func mount(item: String) -> Transform3D:
 				Vector3(-0.057, -0.016, -0.004), Vector3(0.0, -0.016, 0.009))
 		"scoped_rifle", "shotgun":
 			return _mount(Basis(Vector3.DOWN, Vector3.BACK, Vector3.LEFT), 0.80,
-				Vector3(-0.057, -0.016, -0.004), Vector3(0.0, -0.024, 0.0))
+				LONG_RIGHT_PALM_CENTER, LONG_HANDLE_CONTACT)
 		"flashlight":
 			return _mount(Basis(Vector3.DOWN, Vector3.RIGHT, Vector3.BACK), 0.82,
 				Vector3(0.060, -0.019, 0.001), TORCH_GRIP)

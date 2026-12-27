@@ -1,7 +1,7 @@
 class_name FloorGenerator
 extends RefCounted
 ## Layered deterministic procedural building floor generator:
-## 1. Theme selection (8 ecologies + Safe Floor every 5th + Boss Floor every 10th)
+## 1. Theme selection (ecologies + Safe Floor every 5th + Boss Floor every 10th)
 ## 2. BSP spatial partitioning & functional room assignment
 ## 3. Room adjacency graph -> Prim MST + extra tactical loops
 ## 4. Corridor carving & door placement
@@ -11,6 +11,7 @@ extends RefCounted
 ## 8. Tile-level BFS Flood Fill reachability & spawn safety verification (+ auto-retry)
 
 const MAX_RETRIES := 8
+const FACILITY_LAYOUT := preload("res://src/pcg/FacilityLayout.gd")
 const DREAM_LAYOUT = preload("res://src/pcg/DreamRoomLayout.gd")
 const LONG_AMMO := preload("res://src/pcg/LongAmmoCaches.gd")
 # Utility rooms are rooms, not small models in an office hall.
@@ -22,16 +23,16 @@ const ROOM_MAX_CELLS := {
 }
 
 
-static func generate_floor(global_seed: int, floor_number: int, version: String = "1.0.0", forced_theme: String = "") -> FloorBlueprint:
+static func generate_floor(global_seed: int, floor_number: int, version: String = "1.0.0", forced_theme: String = "", legacy_rotation := false) -> FloorBlueprint:
 	var t0 := Time.get_ticks_usec()
 	var last_bp: FloorBlueprint = null
 	var early_theme := ""
 	if forced_theme.is_empty() and floor_number>=1 and floor_number<=10:
-		early_theme = FloorThemes.early_expedition_schedule(global_seed,version)[floor_number]
+		early_theme = FloorThemes.early_expedition_schedule(global_seed,version,legacy_rotation)[floor_number]
 
 	for attempt in range(MAX_RETRIES):
 		var rng := SeedRNG.new(global_seed, floor_number, version, attempt * 9973)
-		var theme_id := forced_theme if forced_theme != "" else FloorThemes.pick_theme_for_floor(floor_number, rng)
+		var theme_id := forced_theme if forced_theme != "" else FloorThemes.pick_theme_for_floor(floor_number, rng, legacy_rotation)
 		# Keep the historical draw accounting on the layout RNG; changing the
 		# announced theme or retrying the geometry must not reroll the lineup.
 		if not early_theme.is_empty():
@@ -171,6 +172,8 @@ static func _generate_attempt(global_seed: int, floor_number: int, version: Stri
 	if theme_id == "POOL":
 		_ensure_water_plant_room(bp)
 
+	FACILITY_LAYOUT.assign_signature_rooms(bp)
+
 	# 7. Detect Doorways & Key-Before-Lock Gating
 	_place_doors_and_key_progression(bp, rng, farthest_id)
 
@@ -179,6 +182,7 @@ static func _generate_attempt(global_seed: int, floor_number: int, version: Stri
 
 	# 9. Constraint-based Furniture, Terminals, CCTV, Breakers, Items, Enemies
 	_populate_furniture_and_props(bp, theme_id, rng)
+	FACILITY_LAYOUT.install_facilities(bp)
 	_populate_items_and_enemies(bp, theme, rng)
 	if theme_id == "COMMERCIAL":
 		preload("res://src/pcg/ServiceKitchenPlan.gd").place(bp)
@@ -187,6 +191,7 @@ static func _generate_attempt(global_seed: int, floor_number: int, version: Stri
 	if theme_id == "ARCHIVE":
 		preload("res://src/pcg/ArchiveArmouryPlan.gd").place(bp)
 
+	FACILITY_LAYOUT.install_columns(bp)
 	# 10. Full Verification
 	_verify_blueprint(bp)
 	return bp
@@ -560,6 +565,8 @@ static func _populate_furniture_and_props(bp: FloorBlueprint, theme_id: String, 
 		var inner_z1 := (rect.position.y + rect.size.y - 1.0) * bp.cell_size
 
 		var candidates: Array[Dictionary] = []
+		if FACILITY_LAYOUT.ROOM_KINDS.has(rtype):
+			continue
 		match rtype:
 			"cubicle_bullpen", "executive_office", "inverted_office":
 				candidates.append({"kind": "office_desk", "pos": center_w, "rot_y": 0.0, "size": Vector2(1.7, 0.95), "mimic": true})
@@ -1025,5 +1032,12 @@ static func _pretty_room_name(rtype: String, rid: int) -> String:
 		"inverted_office": "错位办公厅",
 		"endless_colonnade": "无尽柱廊",
 		"mirror_hall": "镜面回廊",
+		"research_lab": "科研实验室",
+		"isolation_suite": "样本隔离室",
+		"instrument_room": "精密仪器室",
+		"interrogation_room": "审讯室",
+		"morgue": "停尸房",
+		"observation_room": "观察记录室",
+		"evidence_room": "证物库",
 	}
 	return "%s #%02d" % [names.get(rtype, "未知区域"), rid + 1]

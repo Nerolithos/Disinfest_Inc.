@@ -1,6 +1,6 @@
 extends Node3D
 ## One-player foley: licensed recordings, separate breath/hurt lanes, and
-## non-repeating takes. Does not change hearing, stealth, HP or AI timings.
+## non-repeating takes. Surface transmission also drives enemy hearing.
 signal cue_started(bank: String, take: int, level: float, phase: float)
 const ROOT := "res://assets/audio/player/"
 const RECOVERY_BEATS := [0.070, 0.386, 0.703]
@@ -152,15 +152,26 @@ func distance_trim(at: Vector3) -> float:
 
 
 func step(layout_hint: String, at: Vector3, level: float) -> void:
-	var surface := surface_at(at, layout_hint)
+	step_on_surface(surface_at(at, layout_hint), at, level)
+
+
+static func transmission(surface: String) -> float:
+	match surface:
+		"carpet": return .69
+		"grass", "dirt": return .86
+		"metal", "water": return 1.19
+	return 1.0
+
+
+func step_on_surface(surface: String, at: Vector3, level: float) -> void:
 	var channel := _steps[_step_at]
 	_step_at = (_step_at + 1) % _steps.size()
 	channel.global_position = at + Vector3.UP * 0.055
-	var volume := level + distance_trim(at) + (-2.5 if surface == "carpet" else (0.6 if surface == "grass" else 0.0))
+	var volume := level + distance_trim(at) + linear_to_db(transmission(surface))
 	if not _play(channel, "step_" + surface, 4, volume, 0.055):
 		var shared := get_node_or_null("/root/AudioManager")
 		if shared != null:
-			shared.call("play_footstep", layout_hint, at, level)
+			shared.call("play_footstep", surface, at, level)
 
 
 func swing(at: Vector3, family: String, level: float = -9.5) -> void:

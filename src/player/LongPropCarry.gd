@@ -36,10 +36,34 @@ func ready() -> bool:
 	return wanted and not hard_stow and phase >= 0.995
 
 func right_weight() -> float:
-	return smoothstep(0.015, 0.205, phase)
+	return smoothstep(0.045, 0.208, phase)
 
 func left_weight() -> float:
-	return smoothstep(0.71, 1.0, phase)
+	return smoothstep(0.65, 0.925, phase)
+
+# Arms start traveling before fingers close. These two grip envelopes also
+# reverse on stow: the support lets go out front; the main hand only opens
+# once the prop is already docked.
+func right_grip() -> float:
+	return smoothstep(0.173, 0.223, phase)
+
+func left_grip() -> float:
+	return smoothstep(0.905, 0.985, phase)
+
+func right_elbow(resting: Vector3) -> Vector3:
+	# Trace the elbow around the outside of the shoulder first, then let it
+	# hang as the object comes forward. No rigid raised elbow through the turn.
+	var elbow_up := Vector3(-0.85, 0.18, -0.24)
+	var elbow_clear := Vector3(-0.88, -0.44, -0.19)
+	var elbow_front := Vector3(-0.61, -0.84, -0.15)
+	var trail := elbow_up.lerp(elbow_clear, smoothstep(0.24, 0.58, phase))
+	trail = trail.lerp(elbow_front, smoothstep(0.54, 0.82, phase))
+	return trail.lerp(resting, smoothstep(0.78, 1.0, phase))
+
+func left_hover() -> float:
+	# Approach from on-screen below the prop; the palm meets it before the
+	# fingers curl. Keeping it out of the rear half also keeps the arms apart.
+	return 1.0 - smoothstep(0.68, 0.91, phase)
 
 func transform_in(chest: Transform3D, held: Transform3D) -> Transform3D:
 	# The object remains docked while the right hand reaches. It then travels
