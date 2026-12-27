@@ -1,6 +1,6 @@
 class_name FloorThemes
 extends RefCounted
-## Defines all 8 architectural ecologies + Safe Floor (every 5th) + Boss Floor (every 10th),
+## Defines the tower architectural ecologies, plus recurring Safe and Boss floors,
 ## including distinct materials, cel palettes, lighting, audio, room types, enemies, and anomalies.
 
 const THEMES := {
@@ -202,6 +202,50 @@ const THEMES := {
 		"enemies": ["observer", "auditor", "ceiling_stalker", "mimic"],
 		"anomalies": ["SHIFTING_CORRIDOR", "WEEPING_OBSERVER", "WRONG_FLOOR_NUMBER", "MIRROR_DIVERGENCE"],
 	},
+	"RESEARCH": {
+		"name_zh": "科研层 · 异常样本中心",
+		"name_en": "Research and Specimen Control",
+		"ambient_audio": "datacenter",
+		"footstep_surface": "concrete",
+		"floor_tex": "pool_tile",
+		"wall_tex": "plaster_wall",
+		"ceiling_tex": "concrete_wall",
+		"floor_tint": Color(0.57,0.63,0.60),
+		"wall_tint": Color(0.74,0.80,0.74),
+		"ceiling_tint": Color(0.61,0.66,0.66),
+		"shadow_tint": Color(0.20,0.31,0.33),
+		"light_color": Color(0.78,0.94,0.92),
+		"light_energy": 1.31,
+		"fog_color": Color(0.135,0.21,0.21),
+		"fog_density": 0.018,
+		"cell_size_m": 2.24,
+		"ceiling_height": 3.17,
+		"room_types": ["research_lab","isolation_suite","instrument_room","control_room","storage_room","restroom"],
+		"enemies": ["mimic","ceiling_stalker","observer"],
+		"anomalies": ["POWER_CONTAINMENT","WEEPING_OBSERVER","MIRROR_DIVERGENCE"],
+	},
+	"INTERROGATION": {
+		"name_zh": "审讯层 · 记录与冷藏区",
+		"name_en": "Interviews and Cold Storage",
+		"ambient_audio": "surreal",
+		"footstep_surface": "concrete",
+		"floor_tex": "pool_tile",
+		"wall_tex": "concrete_wall",
+		"ceiling_tex": "concrete_wall",
+		"floor_tint": Color(0.54,0.54,0.51),
+		"wall_tint": Color(0.65,0.64,0.59),
+		"ceiling_tint": Color(0.52,0.51,0.47),
+		"shadow_tint": Color(0.28,0.22,0.26),
+		"light_color": Color(0.91,0.79,0.70),
+		"light_energy": 1.04,
+		"fog_color": Color(0.153,0.132,0.15),
+		"fog_density": 0.021,
+		"cell_size_m": 2.19,
+		"ceiling_height": 3.05,
+		"room_types": ["interrogation_room","morgue","observation_room","evidence_room","storage_room","restroom"],
+		"enemies": ["auditor","observer","mimic"],
+		"anomalies": ["WEEPING_OBSERVER","SOUND_HUNTER","MIRROR_DIVERGENCE"],
+	},
 	"SAFE_FLOOR": {
 		"name_zh": "物资仓库与安全屋",
 		"name_en": "Safe Floor — Supply Depot",
@@ -248,13 +292,14 @@ const THEMES := {
 	},
 }
 
-const STANDARD_ROTATION := [
+const ORIGINAL_ROTATION := [
 	"OFFICE", "POOL", "DATACENTER", "ARCHIVE",
 	"COMMERCIAL", "GREENHOUSE", "MAINTENANCE", "SURREAL"
 ]
+const STANDARD_ROTATION := ORIGINAL_ROTATION + ["RESEARCH","INTERROGATION"]
 
 
-static func pick_theme_for_floor(floor_number: int, rng: SeedRNG) -> String:
+static func pick_theme_for_floor(floor_number: int, rng: SeedRNG, legacy_rotation := false) -> String:
 	if floor_number > 0 and floor_number % 10 == 0:
 		return "BOSS_FLOOR"
 	if floor_number > 0 and floor_number % 5 == 0:
@@ -267,9 +312,14 @@ static func pick_theme_for_floor(floor_number: int, rng: SeedRNG) -> String:
 	# Separate deterministic rare-event draw; do not advance the legacy theme RNG.
 	if floor_number >= 3 and posmod(hash(str(rng.combined_seed) + ":pressure-loss"), 10) == 0:
 		return "SUBMERGED"
-	# Weighted rotation that brings in Surreal & heavier themes as floor rises
+	# Separate roll keeps the original RNG sequence and selection for every
+	# dry floor not allocated to a new ecology.
+	var annex := posmod(hash(str(rng.combined_seed) + ":institutional-annex"),10)
+	if not legacy_rotation and annex==0: return "RESEARCH"
+	if not legacy_rotation and annex==1: return "INTERROGATION"
+	# Weighted rotation that brings in Surreal & heavier themes as floor rises.
 	var pool: Array[String] = []
-	for t in STANDARD_ROTATION:
+	for t in ORIGINAL_ROTATION:
 		pool.append(t)
 	if floor_number >= 6:
 		pool.append("SURREAL")
@@ -280,13 +330,13 @@ static func pick_theme_for_floor(floor_number: int, rng: SeedRNG) -> String:
 ## Seal the natural early lineup before geometry retries. Keep the first native
 ## water floor, replace any later native water floor with a dry theme, and only
 ## insert a new water floor by trading a second occurrence of a dry theme.
-static func early_expedition_schedule(global_seed: int, version: String) -> Array[String]:
+static func early_expedition_schedule(global_seed: int, version: String, legacy_rotation := false) -> Array[String]:
 	var lineup: Array[String] = [""]
 	var occurrences := {}
 	var repeats: Array[int] = []
 	var wet_floors: Array[int] = []
 	for floor_number in range(1,11):
-		var theme := pick_theme_for_floor(floor_number,SeedRNG.new(global_seed,floor_number,version))
+		var theme := pick_theme_for_floor(floor_number,SeedRNG.new(global_seed,floor_number,version),legacy_rotation)
 		lineup.append(theme)
 		if theme in ["POOL","SUBMERGED"]:
 			wet_floors.append(floor_number)
@@ -302,7 +352,7 @@ static func early_expedition_schedule(global_seed: int, version: String) -> Arra
 		for floor_number in wet_floors.slice(1):
 			var alternatives: Array[String] = []
 			var min_count := 11
-			for candidate: String in STANDARD_ROTATION:
+			for candidate: String in (ORIGINAL_ROTATION if legacy_rotation else STANDARD_ROTATION):
 				if candidate=="POOL":
 					continue
 				var count := int(occurrences.get(candidate,0))

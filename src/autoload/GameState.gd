@@ -70,6 +70,10 @@ var rifle_in_mag := 0
 var rifle_reserve := 0
 var shotgun_in_mag := 0
 var shotgun_reserve := 0
+var arcade_records: Dictionary = {} # Per floor/theme machine credits, prizes and loot.
+var arcade_swarm_due := -1
+var arcade_swarm_floor := -1
+var legacy_rotation_floor := -1 # Existing save finishes its current layout before adopting the new themes.
 
 # Debug flag
 var debug_mode: bool = false
@@ -105,6 +109,10 @@ func reset_new_run(seed_value: int = -1) -> void:
 	rifle_reserve = 0
 	shotgun_in_mag = 0
 	shotgun_reserve = 0
+	arcade_records.clear()
+	arcade_swarm_due = -1
+	arcade_swarm_floor = -1
+	legacy_rotation_floor = -1
 	hotbar_ids.assign(BASE_HOTBAR)
 	equipped_slot = 0
 	_init_starting_inventory()
@@ -191,7 +199,9 @@ func add_item(item_id: String, display_name: String, count: int = 1, category: S
 		inventory_changed.emit()
 		message_logged.emit("补充 %s +%d" % [display_name, count])
 		return {}
-	if item_id in ["c4", "grenade"] and not hotbar_ids.has(item_id):
+	if item_id == "night_laser" and get_item_count(item_id)>0:
+		return {}
+	if item_id in ["c4", "grenade", "night_laser"] and not hotbar_ids.has(item_id):
 		hotbar_ids.append(item_id)
 	if category == "key":
 		if not floor_keys.has(item_id):
@@ -337,6 +347,10 @@ func to_save_dict() -> Dictionary:
 		"rifle_reserve": rifle_reserve,
 		"shotgun_in_mag": shotgun_in_mag,
 		"shotgun_reserve": shotgun_reserve,
+		"legacy_rotation_floor": legacy_rotation_floor,
+		"arcade_records": arcade_records.duplicate(true),
+		"arcade_swarm_due": arcade_swarm_due,
+		"arcade_swarm_floor": arcade_swarm_floor,
 	}
 
 
@@ -392,7 +406,7 @@ func from_save_dict(data: Dictionary) -> bool:
 						inventory.remove_at(i)
 					else:
 						inventory[i].count = 1
-	for item_id in ["c4", "grenade"]:
+	for item_id in ["c4", "grenade", "night_laser"]:
 		if get_item_count(item_id) > 0:
 			hotbar_ids.append(item_id)
 	var saved_item := hotbar_ids.find(str(data.get("equipped_item", "")))
@@ -406,12 +420,19 @@ func from_save_dict(data: Dictionary) -> bool:
 	rifle_reserve = maxi(0, int(data.get("rifle_reserve", 0)))
 	shotgun_in_mag = clampi(int(data.get("shotgun_in_mag", 0)), 0, SHOTGUN_MAX_MAG)
 	shotgun_reserve = maxi(0, int(data.get("shotgun_reserve", 0)))
+	var arcade:Variant=data.get("arcade_records",{})
+	arcade_records=arcade.duplicate(true) if arcade is Dictionary else {}
+	arcade_swarm_due=int(data.get("arcade_swarm_due",-1))
+	arcade_swarm_floor=int(data.get("arcade_swarm_floor",-1))
+	legacy_rotation_floor = int(data.get("legacy_rotation_floor", -1 if data.has("arcade_records") or current_floor < 1 else current_floor))
 	emit_signal("stats_changed")
 	emit_signal("inventory_changed")
 	return true
 
 
 func slot_path(id: int) -> String:
+	if OS.has_feature("nightdesk"):
+		return "user://shift_%02d.json" % clampi(id, 1, 4)
 	return SAVE_PATH if id == 1 else "user://shift_%02d.json" % clampi(id, 2, 4)
 
 

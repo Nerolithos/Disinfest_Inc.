@@ -5,10 +5,13 @@ var _proof_dir := ""
 var _sampled := 0
 var _clipped := 0
 var _worst_grip := 0.0
+var _worst_transfer_wrist := 0.0
 var _worst_back_gap := 0.0
 var _docked := 0
+const CarryCycle := preload("res://src/player/LongPropCarry.gd")
 
 func _run() -> void:
+	_check_contact_order()
 	for argument in OS.get_cmdline_user_args():
 		if argument.begins_with("--shots=") and DisplayServer.get_name() != "headless":
 			_proof_dir = argument.trim_prefix("--shots=")
@@ -90,9 +93,14 @@ func _run() -> void:
 						_sample(sk,prop,"%s %d %s %.2f"%[id,mode,animation,cycle.phase])
 					if cycle.phase > .245:
 						var displayed := sk.global_transform.affine_inverse() * prop.global_transform
-						var grip := sk.get_bone_global_pose(hand_i) * Grip.mount(id)
-						_worst_grip = maxf(_worst_grip, displayed.origin.distance_to(grip.origin))
-					if mode == CameraRig.Mode.THIRD_PERSON and animation == "Idle" and i in [11,22,35,51]:
+						var wrist := sk.get_bone_global_pose(hand_i)
+						var palm := wrist * Grip.LONG_RIGHT_PALM_CENTER
+						_worst_grip = maxf(_worst_grip, (displayed * Grip.LONG_HANDLE_CONTACT).distance_to(palm))
+						if cycle.phase > 0.30 and cycle.phase < 0.91:
+							var elbow := sk.get_bone_global_pose(sk.find_bone("J_Bip_R_LowerArm")).origin
+							var forearm := (wrist.origin - elbow).normalized()
+							_worst_transfer_wrist = maxf(_worst_transfer_wrist, rad_to_deg(forearm.angle_to(-wrist.basis.x.normalized())))
+					if mode == CameraRig.Mode.THIRD_PERSON and animation == "Idle" and i in [11,22,30,35,51]:
 						await _shot("%s-draw-%02d" % [id,i],shots,sk,Vector3(1.46,0.16,-0.81))
 				_check(p.call("long_prop_visual_ready") and p.call("get_long_prop_visual") == old_prop and prop.visible,"same node reaches hand")
 				var support_goal: Vector3 = prop.to_global(motion.get("_long_support"))
@@ -106,6 +114,8 @@ func _run() -> void:
 				for i in 48:
 					motion.call("_apply",1.0/60.0,false)
 					p.call("update_equipped_visuals")
+					if mode == CameraRig.Mode.THIRD_PERSON and animation == "Idle" and i in [9,21,32]:
+						await _shot("%s-stow-%02d" % [id,i],shots,sk,Vector3(1.46,0.16,-0.81))
 					if i % 5 == 0:
 						_sample(sk,prop,"%s %d put away %s"%[id,mode,animation])
 				_check(p.call("get_long_prop_visual") == old_prop and prop.visible and not bool(p.call("long_prop_visual_ready")),"same node worn again, releases hands")
@@ -129,7 +139,9 @@ func _run() -> void:
 	_check(saved_item == p.call("get_equipped_item_id") and saved_ammo == state.shotgun_in_mag,
 		"visual stow does not modify selected slot or ammunition")
 	_check(_clipped == 0, "the worn and moving prop do not cross the skinned torso")
-	_check(_worst_grip <= 0.016,"right contact tracks animated handle once grabbed")
+	_check(_worst_grip <= 0.016,"right palm tracks the animated contact point once grabbed")
+	_check(_worst_transfer_wrist < 85.0,"right palm does not fold behind the forearm during hand transfer")
+	print("Transfer wrist peak angle: %.1f deg (both models, three view modes, idle and run)" % _worst_transfer_wrist)
 	_check(_docked>35 and _worst_back_gap<0.032,"both broad sides ride within 32 mm of real clothing")
 	print("LONG PROP CARRY %d moving/idle poses, %d intersected, %d flat-backed fits, worst cloth clearance %.2f mm, right contact max %.2f mm, %d failures" %
 		[_sampled,_clipped,_docked,_worst_back_gap*1000.0,_worst_grip*1000.0,_failures])
@@ -144,6 +156,40 @@ func _run() -> void:
 		OS.delay_msec(10)
 		await process_frame
 	quit(int(_failures > 0))
+
+func _check_contact_order() -> void:
+	var cycle := CarryCycle.new()
+	cycle.select("scoped_rifle", true, false)
+	var chest := Transform3D.IDENTITY
+	var front := Transform3D(Basis.IDENTITY.scaled(Vector3.ONE * CarryCycle.HELD_SCALE), Vector3(-0.23, 0.06, 0.3))
+	var dock := cycle.transform_in(chest, front)
+	cycle.phase = 0.10
+	_check(cycle.right_weight() > 0.0 and cycle.right_grip() == 0.0 and cycle.left_weight() == 0.0,
+		"reach precedes either finger closure; the right leads")
+	cycle.phase = 0.222
+	_check(cycle.right_weight() == 1.0 and cycle.right_grip() > 0.99 and cycle.transform_in(chest, front).is_equal_approx(dock),
+		"dominant hand takes the docked prop before it moves")
+	cycle.phase = 0.55
+	_check(cycle.right_grip() == 1.0 and cycle.left_weight() == 0.0 and not cycle.transform_in(chest, front).is_equal_approx(dock),
+		"one-handed clearance through the outside of the shoulder")
+	cycle.phase = 0.75
+	_check(cycle.left_weight() > 0.0 and cycle.left_grip() == 0.0 and cycle.left_hover() > 0.0,
+		"support hand approaches from below with open fingers")
+	cycle.phase = 0.93
+	_check(cycle.left_weight() == 1.0 and cycle.left_grip() > 0.0 and cycle.left_grip() < 1.0 and not cycle.ready(),
+		"support is seated and closes before firing readiness")
+	cycle.phase = 1.0
+	_check(cycle.right_grip() == 1.0 and cycle.left_grip() == 1.0 and cycle.ready(),
+		"steady ready pose has both grips")
+	cycle.select("scoped_rifle", false, false)
+	cycle.tick(0.21)
+	_check(cycle.right_grip() == 1.0 and cycle.left_grip() == 0.0 and cycle.left_weight() > 0.0,
+		"on stow, support opens first without snapping back")
+	cycle.tick(0.305)
+	_check(cycle.right_weight() == 1.0 and cycle.right_grip() > 0.98 and cycle.transform_in(chest, front).is_equal_approx(dock),
+		"dominant hand returns the prop to the dock before fingers release")
+	cycle.tick(0.2)
+	_check(cycle.right_weight() == 0.0 and cycle.right_grip() == 0.0 and not cycle.busy(), "stowed, both hands relaxed")
 
 func _docked_geometry(sk: Skeleton3D, prop: Node3D, worn_local: Transform3D) -> void:
 	var slant := Vector3(0.54, -0.842, 0.0).normalized()

@@ -40,6 +40,14 @@ var _swim_tread := 0.0
 var _swim_stroke := 0.0
 var _swim_tracks := PackedVector3Array()
 var _spring_bones: Dictionary = {}
+const RunTake = preload("res://assets/animations/cmu_run.gd")
+var flight: Node3D
+var _stairs := 0.0
+var _grade := 0.0
+var _settle := 0.0
+var _settle_speed := 0.0
+var _hem := Vector2.ZERO
+var _hem_speed := Vector2.ZERO
 var _follow := Vector2.ZERO
 var _follow_velocity := Vector2.ZERO
 var _dash_phase := -1.0
@@ -86,6 +94,7 @@ var _state := "Idle"
 var _speed := 1.0
 var _elapsed := 0.0
 var _gait := 0.0
+var travel_phase := -1.0
 var _walk_mix := 0.0
 var _crouch_mix := 0.0
 var _stance_crouch := false
@@ -130,9 +139,9 @@ func configure(avatar: Node3D, skeleton: Skeleton3D) -> void:
 		var n := String(skeleton.get_bone_name(i))
 		if n in ["J_Adj_L_FaceEye", "J_Adj_R_FaceEye"]:
 			_eye_rests[i] = skeleton.get_bone_rest(i).basis.get_rotation_quaternion()
-		if n.begins_with("J_Sec_Hair") or (n.contains("CoatSkirt") and not n.contains("end")):
+		if n.begins_with("J_Sec_Hair") or (n.contains("Skirt") and not n.contains("end")):
 			var gain := (0.42 if n.begins_with("J_Sec_Hair1") else 0.72) if n.begins_with("J_Sec_Hair") else 0.25
-			_spring_bones[i] = [skeleton.get_bone_rest(i).basis.get_rotation_quaternion(), gain]
+			_spring_bones[i] = [skeleton.get_bone_rest(i).basis.get_rotation_quaternion(), gain, n.contains("Skirt"), -1.0 if n.contains("_L_") else 1.0, n.contains("Front")]
 		if n.begins_with(RIG_PREFIX):
 			_indices[n.trim_prefix(RIG_PREFIX)] = i
 			_rests[i] = skeleton.get_bone_rest(i)
@@ -336,7 +345,7 @@ func _ground_walking_shoes() -> void:
 	if gathering:
 		var body := get_parent() as CharacterBody3D
 		gathering = body != null and body.is_on_floor()
-	if (not _grounded_pose and not gathering) or _walk_mix > .45:
+	if _stairs > .1 or (not _grounded_pose and not gathering) or _walk_mix > .45:
 		return
 	# Heel and toe tangent points measured on the original standard-avatar
 	# leather shoes, expressed relative to the ankle in bind axes. Resolve
@@ -362,6 +371,16 @@ func _apply(delta: float, immediate: bool) -> void:
 	_age += delta
 	_long_cycle.tick(delta)
 	_travel_dynamics(delta, immediate)
+	var on_steps := is_instance_valid(flight) and not _fp and _state in ["Idle","Walk","Run","Crouch_Walk","Crouch_Idle"]
+	_stairs = lerpf(_stairs, float(on_steps), 1.0-exp(-delta*22.0))
+	var slope := 0.0
+	if on_steps:
+		var span: Vector4 = flight.get_meta("flight")
+		slope = signf(span.z) * flight.global_basis.z.dot(_skeleton.global_basis.z)
+	_grade = lerpf(_grade, slope, 1.0-exp(-delta*14.0))
+	var dt := minf(delta, .033)
+	_settle_speed += (110.0 * (_weight_load - _settle) - 14.0 * _settle_speed) * dt
+	_settle += _settle_speed * dt
 	var long_hands := Grip.is_long_prop(_item) or _long_cycle.busy()
 	_elapsed += delta * _speed
 	var moving := _state in ["Walk", "Run", "Crouch_Walk"]
@@ -378,7 +397,10 @@ func _apply(delta: float, immediate: bool) -> void:
 	# walk/running changes, but their original clip periods and poses differ.
 	var cadence := lerpf(1.32 / float(UAL.CLIPS["Walk"]["duration"]), 1.20 / float(UAL.CLIPS["Run"]["duration"]), _walk_mix)
 	cadence = lerpf(cadence, 1.50 / float(UAL.CLIPS["Crouch_Walk"]["duration"]), _crouch_mix)
-	_gait = fposmod(_gait + delta * TAU * cadence * _speed * _move_weight, TAU)
+	if moving and travel_phase >= 0.0:
+		_gait = travel_phase
+	else:
+		_gait = fposmod(_gait + delta * TAU * cadence * _speed * _move_weight, TAU)
 	_sample_locomotion(_gait / TAU)
 	var wave := sin(_gait) * _move_weight
 	var crouch := _crouch_mix
@@ -434,6 +456,23 @@ func _apply(delta: float, immediate: bool) -> void:
 		landing_load *= .35
 	body_pitch += _travel_pitch * (.35 if long_hands else 1.0)
 	hips_offset -= landing_load * .026
+	if _grounded_pose:
+		body_pitch += _settle * .092
+		hips_offset -= .034 * _settle
+		shoulder_yaw += .15 * _turn_lead * (1.0 - _walk_mix * .3)
+		body_roll += .04 * _turn_bank
+	body_pitch += .14 * _grade * _move_weight
+	hips_offset -= _stairs * (.085 + .024 * cos(_gait*2.0))
+	# Short weight transfers and a glance down between longer one-shot idles.
+	var quiet := fposmod(_idle_time, 15.0)
+	var ease := _idle_weight * (1.0 - hello) * (1.0 - _idle_flourish.amount)
+	var shift := 0.0
+	if not _fp and _state == "Idle" and not long_hands:
+		shift = ease * (sin(quiet*1.14) * smoothstep(.8,2.1,quiet) * (1.0-smoothstep(6.2,7.7,quiet)))
+		var glance_down := smoothstep(2.0,2.55,quiet)*(1.0-smoothstep(3.0,3.7,quiet))
+		body_roll += .039 * shift
+		body_pitch += .055 * glance_down * ease
+		shoulder_yaw -= .075 * shift
 	var left_arm := Vector3(0.20, -1.0, wave * 0.41)
 	var right_arm := Vector3(-0.20, -1.0, -wave * 0.41)
 	var left_fore := Vector3(0.07, -0.65, 0.38 + wave * 0.25)
@@ -485,6 +524,20 @@ func _apply(delta: float, immediate: bool) -> void:
 		left_fore = left_fore.lerp(_track_vec(17), left_influence)
 		right_arm = right_arm.lerp(_track_vec(20), right_influence)
 		right_fore = right_fore.lerp(_track_vec(23), right_influence)
+		var pump := _walk_mix * _move_weight * .48
+		if not _flashlight:
+			left_arm = left_arm.lerp(_run_arm(0),pump)
+			left_fore = left_fore.lerp(_run_arm(3),pump)
+		if _item.is_empty():
+			right_arm = right_arm.lerp(_run_arm(6),pump)
+			right_fore = right_fore.lerp(_run_arm(9),pump)
+		if _state in ["Walk","Run","Idle"]:
+			var sway := .065 * sin(_gait-.5) * _move_weight + .025 * breath + .05 * shift
+			if _item in ["crowbar","katana","pistol"]:
+				right_arm.z += sway - .06 * _settle
+				right_fore.y += sway * .62
+			if _flashlight:
+				left_arm.z -= sway * .65
 	if _fp:
 		var aim := _aim_dir
 		# Shoulder-width, forward/reaching silhouette. Use aim pitch but keep
@@ -742,9 +795,12 @@ func _apply(delta: float, immediate: bool) -> void:
 
 	if long_hands:
 		_sample_prop_carriage(delta, immediate)
-		body_pitch = body_pitch * 0.66 + _carry_angles.x * 0.55 + 0.030
-		shoulder_yaw = shoulder_yaw * 0.34 + _carry_angles.y * 0.52 + 0.13
-		body_roll = body_roll * 0.58 + _carry_angles.z * 0.68
+		# Ease into the shoulder turn (and out of it after stow) as the
+		# hand travels; switching a slot must not snap the torso first.
+		var carrying := smoothstep(0.02, 0.36, _long_cycle.phase) if _long_cycle.id != "" else 1.0
+		body_pitch = lerpf(body_pitch, body_pitch * 0.66 + _carry_angles.x * 0.55 + 0.030, carrying)
+		shoulder_yaw = lerpf(shoulder_yaw, shoulder_yaw * 0.34 + _carry_angles.y * 0.52 + 0.13, carrying)
+		body_roll = lerpf(body_roll, body_roll * 0.58 + _carry_angles.z * 0.68, carrying)
 	else:
 		_carry_view_weight = 0.0
 
@@ -816,6 +872,7 @@ func _apply(delta: float, immediate: bool) -> void:
 	var buoy_visual := 1.14 * (1.0 - cos(lean)) * _swim_pose_weight
 	_avatar.position = _avatar_base_position + Vector3.UP * (0.0 if _fp else buoy_visual)
 	var hips_x := clampf(_locomotion[0], -0.052, 0.052) * _move_weight + clampf(_idle_curve[0], -0.018, 0.018) * _idle_weight
+	hips_x += .025 * shift
 	if furnishing and _furniture_seated:
 		hips_x *= 1.0-_furniture_weight
 	if side_kick:
@@ -889,12 +946,15 @@ func _apply(delta: float, immediate: bool) -> void:
 	if _long_cycle.id != "" or long_hands:
 		_pose_prop_carriage(recoil, p if shotgun_cast else -1.0)
 	if long_hands:
-		var rw := _long_cycle.right_weight() if _long_cycle.id != "" else 1.0
-		var lw := _long_cycle.left_weight() if _long_cycle.id != "" else 1.0
-		if rw > 0.62:
-			_grip_fingers("R", "pistol", p if _state == "Attack_Ranged" else 1.0)
-		if lw > 0.60:
-			_grip_fingers("L", "rifle_support")
+		var right_close := _long_cycle.right_grip() if _long_cycle.id != "" else 1.0
+		var left_close := _long_cycle.left_grip() if _long_cycle.id != "" else 1.0
+		if right_close > 0.0:
+			if _state == "Attack_Ranged" and right_close >= 0.999:
+				_grip_fingers("R", "pistol", p)
+			else:
+				_grip_fingers("R", "long_grasp", right_close)
+		if left_close > 0.0:
+			_grip_fingers("L", "long_support", left_close)
 	elif _item == "pistol" and _pistol_support > 0.01:
 		_solve_pistol_support(_pistol_support)
 		_grip_fingers("L", "pistol_support")
@@ -1323,18 +1383,35 @@ func _set_hand_on_hip(weight: float) -> void:
 	_blend = prior
 
 
+func _run_arm(start: int) -> Vector3:
+	var t := _gait / TAU * RunTake.ARMS.size()
+	var i := floori(t) % RunTake.ARMS.size()
+	var a: Array = RunTake.ARMS[i]
+	var b: Array = RunTake.ARMS[(i+1)%RunTake.ARMS.size()]
+	return Vector3(a[start],a[start+1],a[start+2]).lerp(Vector3(b[start],b[start+1],b[start+2]),t-floorf(t))
+
+
 func _secondary_follow(delta: float, pitch: float, roll: float, breath: float, swivel_rate: float) -> void:
 	# Small, critically damped overlap on modeled hair/hem bones. The shirt
 	# follows the chest rig; attached props remain under their socket solver.
 	var torque := clampf(-swivel_rate * 0.0045, -0.064, 0.064)
 	var target := Vector2(pitch * -0.10 - 0.022 * breath, roll * -0.17 + 0.020 * sin(_gait) * _move_weight + torque)
+	target += Vector2(_travel_pitch*.42 - _settle*.062, -_turn_bank*.44)
 	var step := minf(delta, 0.033)
-	_follow_velocity += ((target - _follow) * 76.0 - _follow_velocity * 16.0) * step
+	_hem_speed += ((target * .78 - _hem) * 155.0 - _hem_speed * 18.0) * step
+	_hem += _hem_speed * step
+	_follow_velocity += ((target - _follow) * 76.0 - _follow_velocity * 12.8) * step
 	_follow += _follow_velocity * step
 	for index in _spring_bones:
 		var bind: Array = _spring_bones[index]
 		var rest: Quaternion = bind[0]
 		var gain: float = bind[1]
+		if bind[2]:
+			var swing := float(bind[3]) * sin(_gait + .52) * _move_weight
+			var panel := -.12 * maxf(0.0, swing) if bind[4] else .046 * swing
+			var hem := Vector3(clampf(_hem.x + panel,-.17,.12), torque*.57,clampf(_hem.y,-.095,.095))
+			_skeleton.set_bone_pose_rotation(index, rest * Quaternion.from_euler(hem * (1.0-_furniture_weight)))
+			continue
 		_skeleton.set_bone_pose_rotation(index, rest * Quaternion.from_euler(Vector3(clampf(_follow.x, -0.095, 0.095) * gain, 0.0, clampf(_follow.y, -0.075, 0.075) * gain)))
 
 
@@ -1569,6 +1646,9 @@ func _pose_prop_carriage(recoil: float, shotgun_phase: float = -1.0) -> void:
 	var prop_basis := Grip.orientation(chest.basis * axis, chest.basis.y)
 	var size := Grip.mount("scoped_rifle").basis.x.length()
 	var carry_pad := Vector3(-0.203 - 0.014 * running, 0.031, 0.081 - running * 0.010)
+	if not _fp and _state in ["Walk","Run","Idle"]:
+		carry_pad.y += .006 * sin(_gait*2.0-.6) * _move_weight + .003 * sin(_age*2.32)
+		carry_pad.x += .006 * sin(_gait) * _move_weight
 	var ready_pad := Vector3(-0.216, 0.083, -0.036)
 	var pad := carry_pad.lerp(ready_pad, _carry_view_weight)
 	pad.y += 0.018 * recoil + clampf(_carry_angles.z, -0.10, 0.10) * 0.04
@@ -1606,9 +1686,27 @@ func _pose_prop_carriage(recoil: float, shotgun_phase: float = -1.0) -> void:
 	var left_pole := Vector3(0.62, -0.86, -0.34).lerp(left_source, 0.30)
 	var right_pole := Vector3(-0.54, -0.71, -0.09).lerp(right_source, 0.48)
 	if attached:
-		var during := smoothstep(0.76, 1.0, _long_cycle.phase)
-		right_pole = Vector3(-0.94, 0.11, -0.12).lerp(right_pole, during)
+		right_pole = _long_cycle.right_elbow(right_pole)
+		var hover := _long_cycle.left_hover()
+		support.origin += chest.basis * Vector3(0.055, -0.07, 0.045) * hover
+		left_pole = Vector3(0.73, -0.85, -0.22).lerp(left_pole, 1.0 - hover)
 	_set_prop_arm("R", dominant, chest.basis * right_pole, right_weight)
+	# In transit this is a carrying contact, not the final hand pose. Let
+	# the wrist follow the forearm while pinning its palm to the same point.
+	# The correction fades before the prop becomes ready for gameplay.
+	if attached and right_weight >= 0.99:
+		var pivot := smoothstep(0.22,0.35,_long_cycle.phase) * (1.0 - smoothstep(0.78,0.97,_long_cycle.phase))
+		if pivot > 0.001:
+			var line := (_skeleton.get_bone_global_pose(int(_indices["R_Hand"])).origin -
+				_skeleton.get_bone_global_pose(int(_indices["R_LowerArm"])).origin).normalized()
+			var distal := -dominant.basis.x.normalized()
+			var bend_axis := distal.cross(line)
+			if bend_axis.length_squared() > 0.01:
+				var palm_center := Grip.LONG_RIGHT_PALM_CENTER
+				var on_prop := dominant * palm_center
+				var wrist_basis := dominant.basis.rotated(bend_axis.normalized(), clampf(distal.angle_to(line) - 0.52, 0.0, 1.62) * pivot)
+				dominant = Transform3D(wrist_basis, on_prop - wrist_basis * palm_center)
+				_set_prop_arm("R", dominant, chest.basis * right_pole)
 	_set_prop_arm("L", support, chest.basis * left_pole, left_weight)
 
 
@@ -1630,6 +1728,13 @@ func _set_prop_arm(side: String, hand_goal: Transform3D, pole_hint: Vector3, wei
 	var pole := (pole_hint - direction * pole_hint.dot(direction)).normalized()
 	if pole.length_squared() < 0.5:
 		pole = direction.cross(Vector3.BACK).normalized()
+	if not _long_cycle.id.is_empty() and _long_cycle.phase < 0.998:
+		var distal := hand_goal.basis.x.normalized() * (1.0 if side == "L" else -1.0)
+		var natural := -distal + direction * distal.dot(direction)
+		if natural.length_squared() > 0.04:
+			var twist := pole.signed_angle_to(natural.normalized(), direction)
+			var ease := sin(_long_cycle.phase * PI) * weight
+			pole = pole.rotated(direction, clampf(twist, -0.42, 0.42) * ease)
 	var along := (len_a * len_a + dist * dist - len_b * len_b) / (2.0 * dist)
 	var height := sqrt(maxf(0.0, len_a * len_a - along * along))
 	var elbow := direction * along + pole * height
@@ -1743,6 +1848,16 @@ func _grip_fingers(side: String, kind: String, trigger_phase: float = 1.0) -> vo
 			middle = 1.03
 			tips = 0.77
 			thumb = 0.46
+		"long_grasp":
+			primary = lerpf(primary, 0.83, trigger_phase)
+			middle = lerpf(middle, 1.03, trigger_phase)
+			tips = lerpf(tips, 0.77, trigger_phase)
+			thumb = lerpf(thumb, 0.46, trigger_phase)
+		"long_support":
+			primary = lerpf(primary, 0.55, trigger_phase)
+			middle = lerpf(middle, 0.88, trigger_phase)
+			tips = lerpf(tips, 0.61, trigger_phase)
+			thumb = lerpf(thumb, 0.43, trigger_phase)
 		"pistol_support":
 			primary = 0.72
 			middle = 1.10
@@ -1789,6 +1904,8 @@ func _grip_fingers(side: String, kind: String, trigger_phase: float = 1.0) -> vo
 		var curl := 1.0 - absf(float(i) - 2.0) * 0.085
 		if kind == "tap" and i == 0:
 			curl = lerpf(curl, .04, trigger_phase)
+		if kind == "long_grasp" and i == 0:
+			curl = lerpf(curl, 0.16, trigger_phase)
 		if kind == "pistol" and i == 0:
 			# Keep index indexed along the frame until it presses and releases.
 			curl = 0.16 + 0.42 * (1.0 - smoothstep(0.10, 0.53, trigger_phase))
@@ -1796,7 +1913,10 @@ func _grip_fingers(side: String, kind: String, trigger_phase: float = 1.0) -> vo
 		_angles(bone + "1", Vector3(0.0, 0.0, bend_sign * primary * curl))
 		_angles(bone + "2", Vector3(0.0, 0.0, bend_sign * middle * curl))
 		_angles(bone + "3", Vector3(0.0, 0.0, bend_sign * tips * curl))
-	_angles(side + "_Thumb1", Vector3(0.17 if not kind.is_empty() else 0.0, bend_sign * thumb * 0.30, bend_sign * thumb * 0.31))
+	var thumb_start := 0.17 if not kind.is_empty() else 0.0
+	if kind in ["long_grasp", "long_support"]:
+		thumb_start *= trigger_phase
+	_angles(side + "_Thumb1", Vector3(thumb_start, bend_sign * thumb * 0.30, bend_sign * thumb * 0.31))
 	_angles(side + "_Thumb2", Vector3(0.0, bend_sign * -thumb, bend_sign * thumb * 0.35))
 	_angles(side + "_Thumb3", Vector3(0.0, bend_sign * -thumb * 0.67, 0.0))
 
@@ -1809,9 +1929,13 @@ func _sample_locomotion(phase: float) -> void:
 	var i := int(floor(cycle))
 	var j := (i + 1) % walk.size()
 	var blend := cycle - float(i)
+	# Align heel strikes, not the source clips' frontmost leg poses.
+	# Sprint is still airborne at sample zero and lands eight samples later.
+	var run_i := (i + 8) % sprint.size()
+	var run_j := (run_i + 1) % sprint.size()
 	for k in _locomotion.size():
 		var w := lerpf(float(walk[i][k]), float(walk[j][k]), blend)
-		var r := lerpf(float(sprint[i][k]), float(sprint[j][k]), blend)
+		var r := lerpf(float(sprint[run_i][k]), float(sprint[run_j][k]), blend)
 		var c := lerpf(float(crouch[i][k]), float(crouch[j][k]), blend)
 		_locomotion[k] = lerpf(lerpf(w, r, _walk_mix), c, _crouch_mix)
 
@@ -1840,10 +1964,13 @@ func _plant_leg(side: String, start: int) -> void:
 	var hip := _skeleton.get_bone_global_pose(thigh_i).origin
 	# Lock the short contact section in world XZ, released gradually during
 	# the source swing or if physical movement outruns the reachable footprint.
-	if _move_weight > 0.5 and lift < 0.031:
+	var phase := fposmod(_gait / PI + (1.0 if side == "R" else 0.0), 2.0)
+	var walking := _grounded_pose and not _stance_crouch and _move_weight > .5
+	var support := phase < lerpf(.83, .26, _walk_mix)
+	if _move_weight > .5 and (support if walking else lift < .031):
 		if not _sole_contact.has(side):
 			_sole_contact[side] = _skeleton.to_global(ankle)
-		_contact_weight[side] = lerpf(float(_contact_weight.get(side, 0.0)), 1.0, _blend)
+		_contact_weight[side] = 1.0 if walking else lerpf(float(_contact_weight.get(side, 0.0)), 1.0, _blend)
 	else:
 		_contact_weight[side] = lerpf(float(_contact_weight.get(side, 0.0)), 0.0, _blend)
 		if _contact_weight[side] < 0.04:
@@ -1852,9 +1979,48 @@ func _plant_leg(side: String, start: int) -> void:
 		var locked := _skeleton.to_local(_sole_contact[side] as Vector3)
 		var separation := Vector2(locked.x - hip.x, locked.z - hip.z).length()
 		var factor := float(_contact_weight[side]) * _stride_scale * (1.0 - smoothstep(0.26, 0.45, separation))
+		# At walking speed the capsule outpaces the authored step. Let the
+		# heel roll off a bounded trailing arc instead of snapping forward
+		# when the world anchor passes the reach limit.
+		if walking and locked.z < hip.z and support:
+			var tail := hip.z - locked.z
+			var behind := minf(.23, tail) + .08 * (1.0 - exp(-maxf(tail - .23, 0.0) / .08))
+			var release := smoothstep(.38, .86, phase)
+			var straight := 1.0 - smoothstep(.08, .32, absf(locked.x - hip.x))
+			var carry := (1.0 - _walk_mix) * straight * _stride_scale
+			locked.z = lerpf(locked.z, hip.z - behind, carry)
+			factor = lerpf(factor, 1.0 - release, carry)
 		ankle.x = lerpf(ankle.x, locked.x, factor)
 		ankle.z = lerpf(ankle.z, locked.z, factor)
-	_solve_leg_to(side, ankle, clampf(_locomotion[start + 3], -0.54, 0.70) * _move_weight * _stride_scale)
+	var pitch := clampf(_locomotion[start + 3], -.54, .70) * _move_weight * _stride_scale
+	var prior := _blend
+	if walking:
+		# Roll from heel to toe, accounting for the shoe's asymmetric sole.
+		var swivel := Basis(Vector3.RIGHT, pitch)
+		var toe := swivel * Vector3(0, -.0931, .1505)
+		var heel := swivel * Vector3(0, -.091, -.0451)
+		var ground := -minf(heel.y, toe.y)
+		ankle.y = maxf(ankle.y, ground)
+		# Filtering each joint independently makes the shin chase a moving
+		# thigh. Trust the constrained solution most during weight transfer.
+		var plant := 1.0 - smoothstep(.22, .58, phase)
+		_blend = lerpf(_blend, 1.0, (.36 + .64 * plant) * smoothstep(.5,.9,_move_weight))
+	if is_instance_valid(flight) and _stairs > .001:
+		var span: Vector4 = flight.get_meta("flight")
+		var depth := (span.y-span.x)/span.w
+		var swing := smoothstep(.52,1.98,phase)
+		var signed_distance := lerpf(.24,-.27,clampf(phase,0,1)) + .51*swing
+		ankle.z = lerpf(ankle.z,rest_foot.origin.z+signed_distance*_move_weight,_stairs)
+		var local := flight.to_local(_skeleton.to_global(ankle))
+		var tread := (local.z-span.x)/depth
+		var top := clampf(floorf(tread)+.5,0.0,span.w)*span.z/span.w
+		var rise := flight.to_global(Vector3(local.x,top,local.z)).y - _skeleton.global_position.y
+		var clearance := sin(PI*smoothstep(.52,2.0,phase)) * _move_weight
+		ankle.y = lerpf(ankle.y,.101+clampf(rise,-.22,.25)+clearance*.165,_stairs)
+		pitch = lerpf(pitch,.24*clearance,_stairs)
+		_blend = lerpf(_blend,.54,_stairs)
+	_solve_leg_to(side, ankle, pitch)
+	_blend = prior
 
 
 func _solve_leg_to(side: String, ankle: Vector3, pitch: float, yaw: float = 0.0) -> void:

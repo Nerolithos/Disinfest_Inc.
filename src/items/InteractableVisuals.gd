@@ -3,6 +3,7 @@ extends RefCounted
 ## interaction range, inventory state or effects; FloorBuilder owns those.
 
 const ScopedRifle = preload("res://src/items/ScopedRifleProp.gd")
+const ARCADE = preload("res://src/items/ArcadeRelics.gd")
 const ARMOURY = preload("res://src/items/ArmouryProps.gd")
 const PAPER := Color(0.71, 0.70, 0.59)
 const INK := Color(0.11, 0.15, 0.14)
@@ -23,6 +24,8 @@ static func pickup(item_id: String, category: String = "") -> Node3D:
 		"bandage": _bandage(r)
 		"adrenaline": _injector(r)
 		"ration": _ration(r)
+		"night_token": r.add_child(ARCADE.token())
+		"night_laser": r.add_child(ARCADE.laser())
 		"battery": _batteries(r)
 		"ammo_9mm": _magazine(r)
 		"ammo_rifle":

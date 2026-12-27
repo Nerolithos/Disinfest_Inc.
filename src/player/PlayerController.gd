@@ -80,7 +80,33 @@ var _melee_followup_left := -1.0
 var _melee_contact_left := -1.0
 var _melee_facing := Vector3.FORWARD
 var adrenaline_timer: float = 0.0
-var footstep_timer: float = 0.0
+# One physics clock for both shoes, hearing and first-person suspension.
+# Zero = left strike, one = right strike. Retain partial travel across taps.
+var _step_phase := 1.83
+var _flight: Node3D
+
+func _find_flight() -> Node3D:
+	if not is_on_floor():
+		return null
+	for i in get_slide_collision_count():
+		var hit := get_slide_collision(i)
+		if hit.get_normal().y > .5:
+			return _on_flight(hit.get_collider() as Node3D)
+	# Downhill, floor snap can maintain support with zero slide contacts.
+	var ray := PhysicsRayQueryParameters3D.create(global_position + Vector3.UP * .24,
+		global_position - Vector3.UP * .38, 1, [get_rid()])
+	var support := get_world_3d().direct_space_state.intersect_ray(ray)
+	return _on_flight(support.get("collider") as Node3D)
+
+
+func _on_flight(floor_node: Node3D) -> Node3D:
+	if floor_node and floor_node.has_meta("flight"):
+		var span: Vector4 = floor_node.get_meta("flight")
+		var z := floor_node.to_local(global_position).z
+		if z >= span.x - .16 and z <= span.y + .16:
+			return floor_node
+	return null
+
 var _turn_anim_timer: float = 0.0
 var _last_yaw: float = 0.0
 
@@ -107,6 +133,8 @@ var _revolver_node: Node3D
 var _katana_node: Node3D
 var _melee_amount := 34.0
 var _rifle_node: Node3D
+const ARCADE_RELICS = preload("res://src/items/ArcadeRelics.gd")
+var _night_laser_node: Node3D
 var _shotgun_node: Node3D
 var _long_prop_mount: Node3D
 var _shotgun_visual_points: Dictionary = {}
@@ -326,6 +354,10 @@ func _setup_hand_sockets() -> void:
 				else:
 					_shotgun_node.transform = AvatarGrip.mount("shotgun")
 					_right_hand_attach.add_child(_shotgun_node)
+		_night_laser_node=ARCADE_RELICS.laser()
+		_night_laser_node.transform=AvatarGrip.mount("pistol")
+		_night_laser_node.hide()
+		_right_hand_attach.add_child(_night_laser_node)
 		_held_charge = FieldCharge.model()
 		_held_charge.scale = Vector3.ONE * 0.80
 		_held_charge.position = Vector3(0.0, 0.015, 0.058)
@@ -467,7 +499,7 @@ func _sync_swim_gear_visuals(eq_id: String) -> void:
 		# transfer, without touching the slot or its inventory.
 		hold_id = ""
 	if _standard_motion != null:
-		_standard_motion.set_equipment({"revolver":"pistol","katana":"crowbar"}.get(hold_id,hold_id), GameState.flashlight_on)
+		_standard_motion.set_equipment({"revolver":"pistol","katana":"crowbar","night_laser":"pistol"}.get(hold_id,hold_id), GameState.flashlight_on)
 	if _revolver_node:
 		_revolver_node.visible = hold_id == "revolver"
 	if _katana_node:
@@ -478,6 +510,8 @@ func _sync_swim_gear_visuals(eq_id: String) -> void:
 		_crowbar_node.visible = hold_id == "crowbar" and not (_visual_is_fp and punching)
 	if _pistol_node:
 		_pistol_node.visible = hold_id == "pistol"
+	if _night_laser_node:
+		_night_laser_node.visible=hold_id=="night_laser"
 	if _held_charge:
 		_held_charge.visible = hold_id == "c4" and GameState.get_item_count("c4") > 0
 	if _held_grenade:
@@ -632,6 +666,8 @@ func _physics_process(delta: float) -> void:
 		velocity.z = lerp(velocity.z, 0.0, delta * 9.0)
 	else:
 		var target_speed := (CROUCH_SPEED if is_crouching else (RUN_SPEED if sprinting else WALK_SPEED)) * speed_mult
+		if is_instance_valid(_flight):
+			target_speed = minf(target_speed, 3.15 if sprinting else (1.35 if is_crouching else 2.32))
 		velocity.x = lerp(velocity.x, wish_dir.x * target_speed, 1.0 - exp(-12.0 * delta))
 		velocity.z = lerp(velocity.z, wish_dir.z * target_speed, 1.0 - exp(-12.0 * delta))
 
@@ -655,13 +691,16 @@ func _physics_process(delta: float) -> void:
 		_tick_slide_contacts(dash_from)
 
 	# Smooth character orientation
+	_flight = _find_flight()
+	if _standard_motion:
+		_standard_motion.flight = _flight
 	var world_motion := get_real_velocity()
 	var horiz_speed := Vector2(world_motion.x, world_motion.z).length()
 	_update_sprint_recovery(delta, shift_held, sprinting, wish_dir.length_squared() > 0.01, horiz_speed)
 	if camera_rig and camera_rig.current_mode == CameraRig.Mode.FIRST_PERSON:
 		_visual_root.rotation.y = camera_rig.yaw
 	elif horiz_speed > 0.25 and not is_dodging:
-		var target_rot := atan2(-velocity.x, -velocity.z)
+		var target_rot := atan2(-world_motion.x, -world_motion.z)
 		_visual_root.rotation.y = lerp_angle(_visual_root.rotation.y, target_rot, 1.0 - exp(-12.0 * delta))
 	elif is_dodging and dodge_dir.length() > 0.1:
 		var heading := atan2(-dodge_dir.x, -dodge_dir.z)
@@ -701,7 +740,7 @@ func _physics_process(delta: float) -> void:
 
 	if camera_rig:
 		var glide := DashRhythm.crouch_amount(_slide_phase()) if is_dodging else 0.0
-		camera_rig.update_camera(delta, horiz_speed * (1.0 - glide * 0.90), is_crouching)
+		camera_rig.update_camera(delta, horiz_speed * (1.0 - glide * 0.90), is_crouching, _step_phase if is_on_floor() and not is_dodging else -1.0)
 
 	if _hit_flash_timer > 0.0:
 		_hit_flash_timer = max(0.0, _hit_flash_timer - delta)
@@ -834,7 +873,7 @@ func _finish_furniture(landed: bool) -> void:
 	if landed:
 		current_surface = _acoustics.surface_at(global_position, current_surface)
 		_acoustics.step(current_surface, global_position, -7.5)
-	footstep_timer = 0.09
+	_step_phase = 1.83
 
 
 func _begin_slide(wish_dir: Vector3) -> void:
@@ -1023,16 +1062,32 @@ func play_swim_foley(level: float) -> void:
 
 func _update_footsteps(delta: float, horiz_speed: float, sprinting: bool) -> void:
 	if not is_on_floor() or horiz_speed < 0.45 or is_dodging:
-		footstep_timer = 0.08
 		return
-	footstep_timer -= delta
-	if footstep_timer <= 0.0:
-		footstep_timer = 0.30 if sprinting else (0.58 if is_crouching else 0.44)
-		var vol := -6.5 if sprinting else (-19.0 if is_crouching else -12.0)
-		_acoustics.step(current_surface, global_position, vol)
-		var noise_rad := 14.0 if sprinting else (2.5 if is_crouching else 6.5)
-		var aware := 0.55 if sprinting else 0.0
-		emit_signal("noise_emitted", global_position, noise_rad, aware, "sprinting_footsteps" if sprinting else "footsteps")
+	var length := lerpf(WALK_SPEED * .44, RUN_SPEED * .30, smoothstep(WALK_SPEED, RUN_SPEED, horiz_speed))
+	if is_crouching:
+		length = CROUCH_SPEED * .58
+	# Shorten the first and braking steps. Use post-collision speed, so
+	# holding forward against a solid door cannot generate phantom noise.
+	length *= lerpf(.48, 1.0, smoothstep(.0, CROUCH_SPEED if is_crouching else WALK_SPEED, horiz_speed))
+	if is_instance_valid(_flight):
+		var span: Vector4 = _flight.get_meta("flight")
+		length = (span.y - span.x) / span.w * (1.0 if is_crouching else 2.0)
+	var previous := floori(_step_phase)
+	_step_phase = fposmod(_step_phase + delta * horiz_speed / length, 2.0)
+	if _standard_motion != null:
+		_standard_motion.travel_phase = PI * _step_phase
+	if floori(_step_phase) == previous:
+		return
+	var foot := global_position + _visual_root.global_basis.x * (-.105 if _step_phase < 1.0 else .105)
+	var volume := -6.5 if sprinting else (-19.0 if is_crouching else -12.0)
+	var surface := _acoustics.surface_at(foot, current_surface)
+	_acoustics.step_on_surface(surface, foot, volume)
+	var radius := 14.0 if sprinting else (2.5 if is_crouching else 6.5)
+	var awareness := .55 if sprinting else .0
+	# Soft routes reward deliberate steps. A sprint always carries.
+	if not sprinting:
+		radius *= PlayerAcoustics.transmission(surface)
+	noise_emitted.emit(foot, radius, awareness, "sprinting_footsteps" if sprinting else "footsteps")
 
 
 func handle_action_input(event: InputEvent) -> void:
@@ -1089,6 +1144,13 @@ func handle_action_input(event: InputEvent) -> void:
 			select_hotbar_slot(GameState.hotbar_ids.find(GameState.get_heavy_weapon_id()))
 		elif kc in [KEY_7, KEY_8]:
 			select_hotbar_slot(GameState.hotbar_ids.find("c4" if kc == KEY_7 else "grenade"))
+		elif kc==KEY_9:
+			select_hotbar_slot(GameState.hotbar_ids.find("night_laser"))
+		elif kc==KEY_0 and action_lock_timer<=0.0 and (GameState.hp<GameState.max_hp or GameState.composure<GameState.max_composure):
+			if GameState.use_consumable("ration"):
+				action_lock_timer=.55
+				_play_anim("Use_Item",.08,false,1.2)
+				AudioManager.play_sfx("item_use",-6.0)
 
 
 func _handle_hotbar_scroll(event: InputEvent) -> bool:
@@ -1183,6 +1245,9 @@ func _try_primary_action() -> void:
 		_fire_pistol()
 	elif eq == "shotgun":
 		_fire_shotgun()
+	elif eq == "night_laser":
+		if _standard_motion==null or not _standard_motion.long_prop_occupies_hands():
+			_fire_night_laser()
 	elif eq in ["bandage", "adrenaline", "ration", "battery"]:
 		if action_lock_timer <= 0.0:
 			select_hotbar_slot(GameState.equipped_slot)
@@ -1309,6 +1374,42 @@ func _resolve_melee_hit() -> void:
 		AudioManager.play_sfx_3d("melee_hit", global_position, -2.0, 1.02)
 	if camera_rig:
 		camera_rig.add_shake(0.32)
+
+
+func _fire_night_laser() -> void:
+	# Fictional arcade reward: infinite charge is balanced by a modest hit
+	# and its recovery time, not by consuming any of the three ammo pools.
+	attack_cooldown=.52
+	action_lock_timer=.14
+	if camera_rig and camera_rig.current_mode!=CameraRig.Mode.ISOMETRIC:
+		_visual_root.rotation.y=camera_rig.yaw
+	_play_anim("Attack_Ranged",.05,false,1.18)
+	var origin:=global_position+Vector3.UP*1.31
+	var facing:Vector3=-_visual_root.global_basis.z.normalized()
+	if camera_rig and camera_rig.current_mode!=CameraRig.Mode.ISOMETRIC:
+		var cam:=camera_rig.get_camera()
+		origin=cam.global_position
+		facing=-cam.global_basis.z.normalized()
+	var space:=get_world_3d().direct_space_state
+	var sight:=PhysicsRayQueryParameters3D.create(origin,origin+facing*36.0,1|4,[get_rid()])
+	var preview:=space.intersect_ray(sight)
+	var endpoint:Vector3=preview.get("position",sight.to)
+	var muzzle:=global_position+Vector3.UP*1.31+facing*.36
+	if _night_laser_node!=null and _night_laser_node.visible:
+		muzzle=_night_laser_node.to_global(ARCADE_RELICS.LASER_TIP)
+	# A second cast prevents the third-person camera from firing through an
+	# obstacle that the character's own prop cannot see around.
+	if muzzle.distance_squared_to(endpoint)>.001:
+		var final_hit:=space.intersect_ray(PhysicsRayQueryParameters3D.create(muzzle,endpoint+facing*.07,1|4,[get_rid()]))
+		if not final_hit.is_empty():
+			endpoint=final_hit.position
+			var target:Variant=final_hit.get("collider")
+			if is_instance_valid(target) and target.has_method("take_damage"):
+				target.take_damage(27.0,facing*2.0,true)
+	ARCADE_RELICS.flash(get_parent(),muzzle,endpoint)
+	AudioManager.play_sfx_3d("ui_click",muzzle,-3.5,1.62)
+	noise_emitted.emit(global_position,16.0,5.0,"arcade_arc_discharge")
+	weapon_fired.emit(muzzle,endpoint)
 
 
 func _fire_pistol() -> void:
@@ -1575,15 +1676,29 @@ func _apply_flash_recursive(node: Node, v: float) -> void:
 func _update_nearest_interactable() -> void:
 	var best: Node = null
 	var best_d := 2.75
+	var near_pickup: Interactable
+	var hand_distance := INF
+	var reach_center := global_position - _visual_root.global_basis.z * .36
 	for node in get_tree().get_nodes_in_group("interactables"):
 		if not is_instance_valid(node) or not (node is Node3D):
 			continue
 		if node.has_method("can_interact") and not node.can_interact():
 			continue
+		if node.has_method("accepts_interaction_from") and not node.accepts_interaction_from(self):
+			continue
 		var d := global_position.distance_to((node as Node3D).global_position)
 		if d < best_d:
 			best_d = d
 			best = node
+		if d < .85 and node is Interactable and node.kind == "pickup":
+			var hand_d := reach_center.distance_squared_to(node.global_position)
+			if hand_d < hand_distance:
+				hand_distance = hand_d
+				near_pickup = node
+	# Only disambiguate a cluster of close pickups. Doors, switches and the
+	# interaction radius keep their usual nearest-target rules.
+	if near_pickup != null and best is Interactable and best.kind == "pickup":
+		best = near_pickup
 	if best != _nearest_interactable:
 		_nearest_interactable = best
 		var text := ""

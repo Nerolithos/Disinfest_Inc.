@@ -296,6 +296,9 @@ func run() -> void:
 	await scene_changed
 	game = current_scene
 	game.call("_on_start_new_game",77602,3)
+	# Pin the archive fixture even when the active rotation adds new themes.
+	if game.get("_current_blueprint").theme_id != "ARCHIVE":
+		game.call("_load_floor", 3, "ARCHIVE")
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	root.set_disable_input(true)
 	for action in ["move_forward", "move_back", "move_left", "move_right", "sprint", "dodge", "crouch"]:

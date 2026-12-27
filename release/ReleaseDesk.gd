@@ -27,10 +27,12 @@ var _record_choice := 0
 var _levels := [100.0, 100.0, 100.0]
 var _buses := [&"Master", &"Music", &"SFX"]
 var _sound_hint: Label
+var _closing := false
 var _stamp: Label
 
 func _ready() -> void:
 	name = "ReleaseDesk"
+	get_tree().auto_accept_quit = false
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_STOP
@@ -69,7 +71,7 @@ func _ready() -> void:
 	row_box.position = Vector2(0, 250)
 	row_box.size = Vector2(410, 0)
 	panel.add_child(row_box)
-	_stamp = _label(self, "0.8.1   /   WEB", 14, QUIET, _mono)
+	_stamp = _label(self, str(ProjectSettings.get_setting("application/config/version")) + ("   /   WEB" if OS.has_feature("web") else ""), 14, QUIET, _mono)
 	_sound_hint = _label(self, "点击或按键开启声音", 15, QUIET)
 	_sound_hint.name = "AudioPrompt"
 	_sound_hint.visible = OS.has_feature("web")
@@ -179,6 +181,7 @@ func _row(id: String, caption: String, side: String, fn: Callable, enabled := tr
 	code.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	if enabled:
 		btn.pressed.connect(func():
+			if _closing: return
 			AudioManager.play_sfx("ui_click", -14.0, 1.08)
 			fn.call())
 		btn.mouse_entered.connect(func():
@@ -207,6 +210,8 @@ func home() -> void:
 	var mode := "插画" if is_instance_valid(camera) and camera.is_illustrated() else "原画"
 	var toggle := _row("Style", "画面风格", mode, _toggle_style)
 	toggle.tooltip_text = "游戏中按 F6 或在暂停菜单切换"
+	if not OS.has_feature("web"):
+		_row("Quit", "退出游戏", "", _leave)
 	_focus_initial(first if latest != 0 else fresh)
 
 func _toggle_style() -> void:
@@ -214,6 +219,22 @@ func _toggle_style() -> void:
 	home()
 	_focus_initial(row_box.get_node("Style") as Button)
 
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_CLOSE_REQUEST and is_inside_tree() and not _closing:
+		_leave()
+
+func _leave() -> void:
+	if _closing: return
+	_closing = true
+	# Drain streaming playback and active click tails before disposing the window.
+	var fade := create_tween().set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
+	fade.tween_property(self,"modulate",Color.BLACK,0.16)
+	await fade.finished
+	for kind in ["AudioStreamPlayer", "AudioStreamPlayer2D", "AudioStreamPlayer3D"]:
+		for player in get_tree().root.find_children("*", kind, true, false):
+			player.stop()
+	await get_tree().create_timer(0.09, true).timeout
+	get_tree().quit()
 
 func _seed_entry() -> void:
 	var line := HBoxContainer.new()

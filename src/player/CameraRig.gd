@@ -23,6 +23,7 @@ var pitch: float = -0.18
 var iso_yaw: float = 0.78 # 45-degree architectural isometric angle
 var mouse_sensitivity: float = 0.0026
 var bob_phase: float = 0.0
+var _bob_weight := 0.0
 var shake_trauma: float = 0.0
 var shake_strength := 1.0
 
@@ -258,17 +259,20 @@ func get_move_basis() -> Basis:
 	return Basis(Vector3.UP, y_rot)
 
 
-func update_camera(delta: float, move_speed: float, is_crouching: bool) -> void:
+func update_camera(delta: float, move_speed: float, is_crouching: bool, step_phase := -1.0) -> void:
 	if _target_node == null or _camera == null:
 		return
 
 	_crouch_cached = is_crouching
 	if _scope_active and get_tree().paused:
 		set_rifle_scope(false)
-	if move_speed > 0.3:
-		bob_phase += delta * (7.5 if move_speed < 4.5 else 11.5)
-	else:
-		bob_phase = lerp(bob_phase, 0.0, delta * 5.0)
+	# Absorb each footfall, then settle in place without rewinding the phase.
+	if step_phase >= 0.0:
+		bob_phase = step_phase * TAU
+	var goal := smoothstep(.4, 3.8, move_speed) if step_phase >= 0.0 else 0.0
+	if is_crouching:
+		goal *= .62
+	_bob_weight = lerpf(_bob_weight, goal, 1.0 - exp(-delta * 13.0))
 
 	_update_anchors(delta, move_speed, is_crouching)
 
@@ -307,8 +311,8 @@ func update_camera(delta: float, move_speed: float, is_crouching: bool) -> void:
 func _update_anchors(_delta: float, move_speed: float, is_crouching: bool) -> void:
 	var base_pos := _target_node.global_position
 	var eye_h := 1.02 if is_crouching else 1.40
-	var bob_y := sin(bob_phase) * (0.025 if move_speed > 0.3 else 0.004)
-	var bob_x := cos(bob_phase * 0.5) * (0.015 if move_speed > 0.3 else 0.0)
+	var bob_y := -cos(bob_phase - .42) * .018 * _bob_weight
+	var bob_x := -sin(bob_phase * .5 + .6) * .012 * _bob_weight
 
 	# 1. First-person anchor
 	_fp_anchor.global_position = base_pos + Vector3(0.0, eye_h + bob_y, 0.0)

@@ -1,13 +1,14 @@
 extends RefCounted
 ## Deterministic room dressing. Rooms retain their authored anchors; new furniture
 ## may occupy service bands and clusters but never reserved routes or interaction space.
+const FACILITY := ["research_lab","isolation_suite","instrument_room","interrogation_room","morgue","observation_room","evidence_room"]
 const FUNCTIONAL := preload("res://src/pcg/FunctionalFurnishing.gd")
 const GRID := 0.65
 const AISLE := 0.57
 
 static func enrich(bp: FloorBlueprint) -> void:
 	for room in bp.rooms:
-		if room["is_exit"] or str(room["room_type"]) in ["boss_arena", "breaker_alcove", "service_kitchen"]:
+		if room["is_exit"] or str(room["room_type"]) in ["boss_arena", "breaker_alcove", "service_kitchen"] + FACILITY:
 			continue
 		_dress(bp, room)
 
