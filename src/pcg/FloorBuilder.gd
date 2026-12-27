@@ -56,6 +56,9 @@ var _placement_tops: Array[Dictionary] = []
 var _placement_solids: Array[Dictionary] = []
 
 
+const FACILITY_ART := preload("res://src/pcg/FacilityArt.gd")
+
+
 func build_from_blueprint(bp: FloorBlueprint, player_ref: Node3D, from_stairs: bool = false) -> void:
 	blueprint = bp
 	theme_data = FloorThemes.get_theme(bp.theme_id)
@@ -84,6 +87,7 @@ func build_from_blueprint(bp: FloorBlueprint, player_ref: Node3D, from_stairs: b
 		if not plan.is_empty() and plan["exterior"]:
 			stair_wall_cells.append(plan["wall"])
 	_dream_overhead = DREAM_THEME_ART.populate(self, blueprint, stair_wall_cells, player_ref)
+	FACILITY_ART.dress_walls(self, blueprint, stair_wall_cells)
 	_dream_overhead.append_array(MECHANICAL_SERVICES.populate(self, blueprint, nav_region, stair_wall_cells))
 	if surreal_blackout:
 		var wear: Array[Dictionary] = []
@@ -426,9 +430,23 @@ func _build_practical_lights(ch: float) -> void:
 		var is_exit: bool = room["is_exit"]
 		var rect: Rect2i = room["rect"]
 		var spread := clampf(float(maxi(rect.size.x, rect.size.y)) * blueprint.cell_size * 0.66, 7.0, 11.5)
-		_place_practical(blueprint.cell_to_world(center, ch), exit_tint if is_exit else tint,
-			energy * (1.35 if is_exit else 1.18), spread, bool(room["is_spawn"]) or is_exit,
-			shell, exit_diffuser if is_exit else diffuser, 0.0)
+		var room_tint := tint
+		var room_energy := energy
+		if room.room_type == "morgue":
+			room_tint=Color("#acccc8")
+		elif room.room_type=="interrogation_room":
+			room_tint=Color("#dec097")
+			room_energy*=.82
+			spread*=.84
+		elif room.room_type=="isolation_suite":
+			room_tint=Color("#a8c9c2")
+			room_energy*=.87
+		var room_diffuser := diffuser
+		if room_tint!=tint:
+			room_diffuser=CelMaterialFactory.make_arch_material("",room_tint,room_tint.darkened(.5),Vector2.ONE,false,true,false,room_tint,.75)
+		_place_practical(blueprint.cell_to_world(center, ch), exit_tint if is_exit else room_tint,
+			room_energy * (1.35 if is_exit else 1.18), spread, bool(room["is_spawn"]) or is_exit,
+			shell, exit_diffuser if is_exit else room_diffuser, 0.0)
 		# Broad rooms used to have a single pool on the avatar and flat grey
 		# perimeter walls. Add an offset bank over the far desks, not the spawn.
 		if rect.size.y >= 5 and rect.size.x >= 4 and not is_exit:
@@ -579,7 +597,12 @@ func _build_furniture() -> void:
 		"server_rack": "res://assets/models/props/server_rack.glb",
 		"printer_unit": "res://assets/models/props/printer_unit.glb",
 	}
-	var mat_pillar := CelMaterialFactory.make_arch_material("concrete_wall", Color(0.68, 0.67, 0.64), Color(0.28, 0.30, 0.35), Vector2(0.35, 0.35), true, false, true)
+	var wall_tint: Color = theme_data.get("wall_tint", Color(0.68, 0.67, 0.64))
+	var wall_shadow: Color = theme_data.get("shadow_tint", Color(0.28,0.30,0.35))
+	var wall_tex: String = theme_data.get("wall_tex","concrete_wall")
+	var mat_pillar := CelMaterialFactory.make_arch_material(wall_tex, wall_tint, wall_shadow, Vector2(.32,.32), true, false, true)
+	var mat_pillar_trim := CelMaterialFactory.make_arch_material(wall_tex, wall_tint.darkened(.15), wall_shadow, Vector2(.32,.32), true, false, true)
+	var facility_art := FACILITY_ART.new()
 	var mat_wood := CelMaterialFactory.make_arch_material("wood_walnut", Color(0.62, 0.50, 0.38), Color(0.25, 0.20, 0.18), Vector2(0.5, 0.5), true)
 
 	# Keep the original order within each phase; floorpieces must exist
@@ -600,6 +623,14 @@ func _build_furniture() -> void:
 		if kind == "kitchen_unit":
 			# Mirrors the baked counter footprint assembled by DreamThemeArt.
 			_add_furniture_hull(pos, rot_y, sz, float(f.height))
+			continue
+		if FACILITY_ART.HEIGHT.has(kind):
+			var fixture := facility_art.build_fixture(kind)
+			fixture.position=pos
+			fixture.rotation.y=rot_y
+			fixture.set_meta("facility_kind",kind)
+			add_child(fixture)
+			_add_furniture_hull(pos,rot_y,sz,float(FACILITY_ART.HEIGHT[kind]))
 			continue
 		if kind == "laptop":
 			var shares_terminal := false
@@ -674,21 +705,32 @@ func _build_furniture() -> void:
 					_add_furniture_hull(pos, rot_y, fit, model_height, new_model if not is_instance_valid(submerged_field) else "")
 				continue
 
-		if kind == "pool_pillar":
+		if kind in ["pool_pillar","load_column"]:
 			var body := StaticBody3D.new()
 			body.position = pos + Vector3(0.0, blueprint.ceiling_height * 0.5, 0.0)
 			body.collision_layer = 1
 			var mi := MeshInstance3D.new()
 			var bm := BoxMesh.new()
-			bm.size = Vector3(sz.x, blueprint.ceiling_height, sz.y)
+			bm.size = Vector3(sz.x - .052, blueprint.ceiling_height, sz.y - .052)
 			mi.mesh = bm
 			mi.material_override = mat_pillar
+			body.name = "LoadColumn" if kind=="load_column" else "PoolPillar"
+			body.set_meta("support_column",true)
+			for h: float in [.075,blueprint.ceiling_height-.067]:
+				var collar := MeshInstance3D.new()
+				var collar_mesh := BoxMesh.new()
+				collar_mesh.size=Vector3(sz.x,.144,sz.y)
+				collar.mesh=collar_mesh
+				collar.material_override=mat_pillar_trim
+				collar.position.y=h-blueprint.ceiling_height*.5
+				body.add_child(collar)
 			body.add_child(mi)
 			var cs := CollisionShape3D.new()
 			var bs := BoxShape3D.new()
-			bs.size = bm.size
+			bs.size = Vector3(sz.x,blueprint.ceiling_height,sz.y)
 			cs.shape = bs
 			body.add_child(cs)
+			_placement_solids.append({"pos":pos,"yaw":rot_y,"width":sz})
 			nav_region.add_child(body)
 			continue
 		elif kind == "conference_table":

@@ -157,3 +157,29 @@ In a usable chair, E sits the player and drinks once. The sip, including cup han
 The Quaternius source motion is still the base. The visual layer measures actual horizontal speed and body rotation (not camera orbit) to shorten the last step, settle the knees, bank into a change in direction, and let the head and eyes lead the shoulders. Hair overlap responds to the same turn. The display-only shoe correction uses bind-relative heel and toe tangents measured on this particular pair of shoes after FK blending. It is not per-stair IK, and it leaves first person, seating, swimming, vaulting and the airborne part of sprints alone. Changing the avatar requires re-measuring those tangents.
 
 Run `godot --headless --path . --fixed-fps 60 --script res://tests/check_avatar_inertia.gd`. For the native comparison, omit `--headless` and append `-- --proof=/tmp/your-existing-capture-directory`. Seed 2701 walks forward, turns right, brakes and then tests a mirrored turn. Across 102 sampled walk/turn/stop frames, the lowest skinned sole relative to the player base went from −43.8…+13.4 mm to +0.5…+6.7 mm. The maximum fore-aft ankle gap below 1 m/s during this stop was 20.7 cm, down from 44.7 cm, with the same 2.567 m net displacement. This is a flat-ground comparison, not a claim of contact on arbitrary geometry.
+
+## Ground travel and sound review
+
+[Native street capture](docs/media/stride-review.mp4) · 4.6 seconds, 30 fps, silent, external inspection camera. The movement uses the real player controller and the equipped crowbar.
+
+The controller accumulates horizontal travel after collision. Each whole step alternates the contact side. Walk and sprint share a phase, with the sprint curve sampled eight slots later to account for its airborne start. The first-person camera follows that phase with a damped amplitude. A stationary camera loses its walking offset without playing the step in reverse.
+
+For third-person upright travel the leg solver gives early stance priority over joint smoothing. The trailing foot releases gradually when the capsule passes the reach of the planted leg. These adjustments target level ground. Stairs still use the original controller and do not have independent per-tread IK.
+
+Enemy hearing uses the surface under the alternating shoe. Walking and crouching use 69% of the base radius on carpet, 86% on dirt or grass, and 119% on metal or water. Sprinting retains its 14 m base radius. Building awareness can amplify those radii. If the closest eligible target is a pickup, other pickups within 85 cm compete by distance to a point 36 cm ahead of the character.
+
+Run from the Godot project directory with Godot 4.7.2.
+
+```sh
+godot --headless --fixed-fps 60 --path . -s res://tests/check_stride.gd
+godot --headless --fixed-fps 60 --path . -s res://tests/check_avatar_inertia.gd
+godot --headless --fixed-fps 60 --path . -s res://tests/check_interaction_reach.gd
+```
+
+The stride test measures ankle travel during early stance and the difference between a noise event and the animation's contact phase. It does not measure sound device latency. The interaction test pins an archive on floor 3 if the current theme rotation selects another environment.
+
+## 0.8.3 · Stairs and overlapping motion
+
+This revision supersedes the level-ground limitation above on PhysicalStairwell flights. The collision hull supplies the run, rise and tread count. Shoes sample the visible stair tops while the player still travels on the ramp. The torso anticipates the grade, and the hair and skirt have separate damped responses. Two-handed equipment moves at the common grip frame. Idle weight shifts and a downward glance precede longer gestures.
+
+The data used in this project was obtained from mocap.cs.cmu.edu. The database was created with funding from NSF EIA-0196217. The [CMU Graphics Lab](https://mocap.cs.cmu.edu/) take [02_03](https://github.com/una-dinosauria/cmu-mocap/blob/master/data/002/02_03.bvh) contributes normalized upper-arm and forearm directions to sprinting. Rebuild with `python3 src/player/bake_run_overlap.py /path/to/02_03.bvh > assets/animations/cmu_run.gd`. The source recording is not bundled.

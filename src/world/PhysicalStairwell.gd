@@ -233,6 +233,9 @@ func _make_walkable_hull(from_z: float, to_z: float, end_z: float, rise: float) 
 	# would expose a vertical top edge that can snag a capsule on a steep flight.
 	var ground := StaticBody3D.new()
 	ground.name = "ContinuousStairTreadHull"
+	# The capsule follows the hull while shoes follow the actual tread tops.
+	ground.set_meta("flight", Vector4(from_z, to_z, rise, TREAD_COUNT))
+	ground.set_meta("audio_surface", "concrete")
 	ground.collision_layer = 1
 	var facets := PackedVector3Array()
 	var zs := [0.0, from_z, to_z, end_z + 0.02]

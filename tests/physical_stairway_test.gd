@@ -93,6 +93,15 @@ func _check_gate_and_climb(stair: Node3D, target: int, unlock: Callable) -> void
 		_capture_mid = not _capture_dir.is_empty()
 	var walked := await _hold_toward(stair.to_global(Vector3(0,0,0.68)),0.15,80)
 	_check(walked and state.current_floor == origin_floor, "crossing %dF doorway is not a teleport" % origin_floor)
+	if origin_floor == 0:
+		camera.set_mode(1,true)
+		var motion: Node = player.get_node("AvatarMotion")
+		var center: float = stair.throat_depth + stair.ENTRY_PAD
+		await _hold_toward(stair.to_global(Vector3(0,0,center+2.75)),.13,170)
+		_check(motion.get("_stairs") > .7 and motion.get("_grade") > .45, "uphill leg solver follows the visible flight")
+		await _hold_toward(stair.to_global(Vector3(0,0,center+.74)),.13,160)
+		_check(motion.get("_stairs") > .7 and motion.get("_grade") < -.45, "turning downhill reverses weight transfer")
+		camera.set_mode(0,true)
 	climbed_height = 0.0
 	var end: Vector3 = stair.upper_landing_position() + stair.global_basis.z * 0.24
 	await _hold_toward(end,0.12,245,target,stair)
